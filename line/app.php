@@ -9,7 +9,7 @@ function cbs_icon( $n ) { return plugins_url( "icons/msg-$n.png", __FILE__ ) . '
 
 function cbs_app( $extra ) {
 	$u = plugin_dir_url( __FILE__ ); $d = plugin_dir_path( __FILE__ );
-	$c = $extra + array( 'num' => cbl( 'num' ), 'owner' => cbl( 'owner' ), 'org' => cbl( 'org' ), 'host' => cbl( 'host' ), 'setup' => admin_url( 'setup.php' ), 'root' => cbs_url( 'wp-json/cbmail/v1/' ), 'icon' => cbs_icon( 96 ), 'me' => cbs_icon( 192 ), 'unread' => cbs_unread(), 'vm' => cbs_vm(), 'book' => cbs_me() ? 1 : count( cbm_sms_book() ), 'line' => cbs_me() ? cbs_staff_state() : cbm_line_state(), 'voice' => plugins_url( 'twilio-voice-2.19.2.min.js', __FILE__ ) );
+	$c = $extra + array( 'crm' => cbm_crm_word(), 'up' => cbm_up_max(), 'num' => cbl( 'num' ), 'owner' => cbl( 'owner' ), 'org' => cbl( 'org' ), 'host' => cbl( 'host' ), 'setup' => admin_url( 'setup.php' ), 'root' => cbs_url( 'wp-json/cbmail/v1/' ), 'icon' => cbs_icon( 96 ), 'me' => cbs_icon( 192 ), 'unread' => cbs_unread(), 'vm' => cbs_vm(), 'book' => cbs_me() ? 1 : count( cbm_sms_book() ), 'line' => cbs_me() ? cbs_staff_state() : cbm_line_state(), 'voice' => plugins_url( 'twilio-voice-2.19.2.min.js', __FILE__ ) );
 	try { $q = new WP_REST_Request( 'GET', '/cbmail/v1/sms' ); $q->set_param( 'boot', 1 ); $c['boot'] = cbs_r_list( $q ); } catch ( Throwable $e ) {} // speed: the first list comes with the page
 	?><!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><?php /* never viewport-fit=cover: the installed app then runs under the phone's own buttons and the bottom bar is cut off */ ?>
@@ -38,7 +38,7 @@ function cbs_app( $extra ) {
 <script>var CBS = <?php echo wp_json_encode( $c, JSON_HEX_TAG ); ?>;
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.cbsInstall = e; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});</script>
-<?php if ( ! cbs_me() ) : ?><script src="<?php echo esc_url( $u . 'menu.js?ver=' . filemtime( $d . 'menu.js' ) ); ?>"></script>
+<?php if ( ! cbs_me() ) : ?><script src="<?php echo esc_url( $u . 'menu.js?ver=' . filemtime( $d . 'menu.js' ) ); ?>"></script><script src="<?php echo esc_url( $u . 'home.js?ver=' . filemtime( $d . 'home.js' ) ); ?>"></script>
 <?php endif; ?><script src="<?php echo esc_url( $u . 'messages.js?ver=' . filemtime( $d . 'messages.js' ) ); ?>"></script>
 </body></html>
 <?php

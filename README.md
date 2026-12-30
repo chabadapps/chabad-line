@@ -2,13 +2,18 @@
 
 The calls, texts and voicemail of your Chabad institution's phone number in one app, on the phone and the computer. It runs on your own server. **It does not need WordPress.**
 
+![Home: who is waiting, and whom to call today (made-up people)](docs/home.png)
+
 ![A conversation with a call recording and call notes](docs/messages.jpg)
 
 See it with made-up people: https://www.chabadapps.com/line/
 
 ## What it does
 
-- **Texts** with pictures, search, pinned people, texts for later and "after Shabbat", and automatic answers to common questions.
+- **Home**: who is waiting for a reply, and whom to call today: birthdays, Jewish birthdays, yahrzeits, thank-yous, first gifts, new people and who gave last year. One person after another, with the reason.
+- **A page for every person** with their details, giving, family and events. Details can be changed there.
+- **A subject after every call**, like "Happy Birthday" or "Check In".
+- **Texts** with pictures, videos, voice messages and reactions, search, pinned people, texts for later and "after Shabbat", and automatic answers to common questions.
 - **Calls** from your Chabad number, over the internet or by regular phone. Recording, phone hours and blocking.
 - **A phone menu you control from the app**, in its own tab. Turn any number on or off, change one sentence by typing or recording it, open smaller menus, and ring one phone or several at once: whoever takes the call first gets it. Announcements start and stop by themselves, or come back every year before a holiday, candle lighting times fill in by themselves, and you can try it all without calling.
 - **Pause calls**: every call or only one number of the menu, now, on a date or every week. The caller hears it ring as always and then your answering machine, and no phone rings on your side.
@@ -16,6 +21,8 @@ See it with made-up people: https://www.chabadapps.com/line/
 - **Saved replies**, a list of who **still needs an answer**, and an **activity page** for you and each helper.
 - **Voicemail as text** and **call notes** with a to-do list, both made on your own server.
 - **A class line**: people call and press # for a live or a recorded class.
+- **Suggested replies** from Claude, with your own key, and a view-only connection for an AI assistant. Both are off until you turn them on.
+- **One text to everyone coming to an event**, with their first names.
 - **Group texts**, **call lists** and a **minyan call**.
 - **Helpers** with their own sign-in.
 - One **summary after Shabbat** and a **weekly email with stats**.
@@ -34,6 +41,7 @@ See it with made-up people: https://www.chabadapps.com/line/
 | --- | --- |
 | **Sign-in** | Its own, or the same username and password as your WordPress or Chabad Mail on that server |
 | **CiviCRM** | Optional, on any website. Brings names, call lists, birthdays and yahrzeits, and calls and texts are saved to it |
+| **Salesforce (ChabadOne)** | Optional, instead of CiviCRM. **Not tested** with a real one yet, only with a pretend one |
 | **Stripe** | Optional, for donations. Your own account, with its usual fee |
 | **Chabad Mail** | Not needed. If you are signed in to it on the same domain, Chabad Line opens too |
 
@@ -52,6 +60,10 @@ This version is new. The same app already runs as part of a Chabad House's websi
 Questions: apps@chabadbuffalo.com
 
 **Using Claude or another AI?** Give it the folder and ask it to read [SETUP.md](SETUP.md) first. At the end are tips for the AI, from what we learned while making this app.
+
+## Thanks
+
+The Salesforce connection uses ideas from [Shluchim Connect](https://github.com/netzih/shluchim-connect).
 
 ## License
 

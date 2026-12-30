@@ -8,7 +8,7 @@
  * Twilio login: cb_ivr_cred() in mu-plugin menu.php (file outside the web root). Table {prefix}cbm_sms.
  */
 if ( ! defined( 'ABSPATH' ) ) exit;
-require_once __DIR__ . '/calls.php'; require_once __DIR__ . '/phone.php'; require_once __DIR__ . '/voicemail-text.php'; require_once __DIR__ . '/book.php'; require_once __DIR__ . '/line.php'; require_once __DIR__ . '/record.php'; require_once __DIR__ . '/team.php'; require_once __DIR__ . '/notes.php'; require_once __DIR__ . '/calllist.php'; require_once __DIR__ . '/class.php'; require_once __DIR__ . '/report.php'; require_once __DIR__ . '/groups.php'; require_once __DIR__ . '/give.php'; require_once __DIR__ . '/menu-tab.php'; // names from the phone's contacts
+require_once __DIR__ . '/calls.php'; require_once __DIR__ . '/phone.php'; require_once __DIR__ . '/voicemail-text.php'; require_once __DIR__ . '/book.php'; require_once __DIR__ . '/line.php'; require_once __DIR__ . '/record.php'; require_once __DIR__ . '/team.php'; require_once __DIR__ . '/notes.php'; require_once __DIR__ . '/calllist.php'; require_once __DIR__ . '/class.php'; require_once __DIR__ . '/report.php'; require_once __DIR__ . '/groups.php'; require_once __DIR__ . '/give.php'; require_once __DIR__ . '/home.php'; require_once __DIR__ . '/menu-tab.php'; // names from the phone's contacts
 
 function cbm_sms_table() { global $wpdb; return $wpdb->prefix . 'cbm_sms'; }
 function cbm_sms_cred() { return function_exists( 'cbl_twilio' ) ? cbl_twilio() : array(); }
@@ -165,7 +165,7 @@ function cbm_sms_r_status( WP_REST_Request $req ) {
 
 function cbm_sms_unread() { global $wpdb; return '1' === get_option( 'cbm_sms_db' ) ? (int) $wpdb->get_var( 'SELECT COUNT(DISTINCT peer) FROM ' . cbm_sms_table() . " WHERE dir = 'in' AND is_read = 0" ) : 0; }
 function cbm_sms_row( $x ) {
-	return array( 'id' => (int) $x['id'], 'dir' => 'grp' === $x['dir'] ? 'out' : $x['dir'], 'body' => $x['body'], 'media' => (array) json_decode( $x['media'], true ), 'status' => $x['status'], 'sec' => in_array( $x['dir'], array( 'cal', 'cin' ), true ) ? (int) $x['error'] : 0, 'why' => in_array( $x['status'], array( 'failed', 'undelivered' ), true ) ? ( cbm_sms_why( (int) $x['error'] ) ?: 'Not delivered.' ) : '', 'at' => str_replace( ' ', 'T', $x['created_at'] ) . 'Z' ) + ( 'grp' === $x['dir'] ? array( 'grp' => cbm_grp_all()[ $x['who'] ]['name'] ?? 'a group' ) : array() ) + ( 'grp' !== $x['dir'] && ! empty( $x['who'] ) || in_array( $x['dir'], array( 'cmt', 'asg' ), true ) ? array( 'by' => cbs_name( (string) $x['who'] ), 'mine' => (string) $x['who'] === cbs_who() ) : array() );
+	return array( 'id' => (int) $x['id'], 'dir' => 'grp' === $x['dir'] ? 'out' : $x['dir'], 'body' => $x['body'], 'media' => (array) json_decode( $x['media'], true ), 'status' => $x['status'], 'sec' => in_array( $x['dir'], array( 'cal', 'cin' ), true ) ? (int) $x['error'] : 0, 'why' => in_array( $x['status'], array( 'failed', 'undelivered' ), true ) ? ( cbm_sms_why( (int) $x['error'] ) ?: 'Not delivered.' ) : '', 'at' => str_replace( ' ', 'T', $x['created_at'] ) . 'Z' ) + ( '' !== ( $x['subj'] ?? '' ) ? array( 'subj' => $x['subj'] ) : array() ) + ( 'grp' === $x['dir'] ? array( 'grp' => cbm_grp_all()[ $x['who'] ]['name'] ?? 'a group' ) : array() ) + ( 'grp' !== $x['dir'] && ! empty( $x['who'] ) || in_array( $x['dir'], array( 'cmt', 'asg' ), true ) ? array( 'by' => cbs_name( (string) $x['who'] ), 'mine' => (string) $x['who'] === cbs_who() ) : array() );
 }
 function cbm_sms_ready() { global $wpdb; return (bool) $wpdb->get_var( 'SELECT id FROM ' . cbm_sms_table() . " WHERE dir = 'out' AND status IN ('delivered', 'read') LIMIT 1" ); } // replies reach people (the number is registered)
 function cbm_sms_r_list( WP_REST_Request $req ) {
@@ -212,9 +212,13 @@ function cbm_sms_pics_in( $files ) {
 	$bad = function ( $m ) { return new WP_Error( 'cbm', $m, array( 'status' => 400 ) ); };
 	$p = $files['pic'] ?? null; $o = array(); $sum = 0; if ( ! $p || ! is_array( $p['tmp_name'] ?? null ) ) return $o;
 	if ( count( $p['tmp_name'] ) > 5 ) return $bad( 'At most 5 pictures in one text.' );
+	foreach ( $p['tmp_name'] as $i => $tmp ) if ( UPLOAD_ERR_OK === (int) $p['error'][ $i ] && preg_match( '#^(audio|video)/#', (string) ( $p['type'][ $i ] ?? '' ) ) ) { // a sound or a video goes alone (home.php)
+		if ( count( $p['tmp_name'] ) > 1 ) return $bad( 'Send a video or a voice message by itself, without pictures.' ); if ( ! is_uploaded_file( $tmp ) ) return $bad( 'This file could not be used.' );
+		$x = cbm_av_in( $tmp, (string) $p['type'][ $i ] ); if ( is_wp_error( $x ) ) return $x; set_transient( 'cbm_av_' . basename( $x[0] ), $x[1], 2 * HOUR_IN_SECONDS ); return array( array( 'id' => 'local:' . basename( $x[0] ), 'type' => $x[1] ) );
+	}
 	foreach ( $p['tmp_name'] as $i => $tmp ) {
 		$i2 = UPLOAD_ERR_OK === (int) $p['error'][ $i ] && is_uploaded_file( $tmp ) ? @getimagesize( $tmp ) : false;
-		if ( ! $i2 || ! in_array( $i2['mime'], array( 'image/jpeg', 'image/png', 'image/gif' ), true ) ) return $bad( 'This picture could not be used. Please choose another.' );
+		if ( ! $i2 || ! in_array( $i2['mime'], array( 'image/jpeg', 'image/png', 'image/gif' ), true ) ) return $bad( in_array( (int) $p['error'][ $i ], array( UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE ), true ) ? 'This file is too big for the server.' : 'This picture could not be used. Please choose another.' );
 		$sum += filesize( $tmp ); if ( $sum > 4500000 ) return $bad( 'The pictures are too big for a text.' );
 		$o[] = array( 'tmp' => $tmp, 'type' => $i2['mime'] );
 	}
@@ -227,9 +231,9 @@ function cbm_sms_pics_in( $files ) {
 }
 function cbm_sms_pic_file( $tok ) { $f = cbm_sms_pic_dir() . '/' . $tok; return preg_match( '/^[a-f0-9]{40}$/', $tok ) && is_file( $f ) ? $f : ''; }
 function cbm_sms_r_pic( WP_REST_Request $req ) {
-	$f = cbm_sms_pic_file( (string) $req['tok'] ); $i = $f && time() - filemtime( $f ) < 1800 ? @getimagesize( $f ) : false;
+	$f = cbm_sms_pic_file( (string) $req['tok'] ); $i = $f && time() - filemtime( $f ) < 1800 ? cbm_av_type( $f ) : '';
 	if ( ! $i ) return new WP_Error( 'cbm', 'Not found', array( 'status' => 404 ) );
-	nocache_headers(); header( 'Content-Type: ' . $i['mime'] ); header( 'Content-Length: ' . filesize( $f ) ); header( 'X-Content-Type-Options: nosniff' ); header( 'X-Robots-Tag: noindex' ); readfile( $f ); exit;
+	nocache_headers(); header( 'Content-Type: ' . $i ); header( 'Content-Length: ' . filesize( $f ) ); header( 'X-Content-Type-Options: nosniff' ); header( 'X-Robots-Tag: noindex' ); readfile( $f ); exit;
 }
 function cbm_sms_r_send( WP_REST_Request $req ) {
 	global $wpdb;

@@ -22,6 +22,47 @@ In Setup, *The same sign-in as your other apps*, give the folder of that WordPre
 
 It can be on another website. Turn on the AuthX extension there, let it accept an API key, and give your own contact an API key. Put the address and the key in Setup.
 
+## Salesforce (ChabadOne)
+
+ChabadOne is built on Salesforce. In Setup, *Your donor database*, choose Salesforce. You can use CiviCRM or Salesforce, one at a time.
+
+**This is new.** It was tested only with a pretend Salesforce, not with a real one and not with ChabadOne. Try it with one person first, and look in Salesforce that what was saved is right.
+
+You need to be the administrator of that Salesforce. If you are not, send these steps to whoever is, or ask ChabadOne’s support if they allow it.
+
+1. In Salesforce, press the gear, then Setup. Search for *External Client App Manager* and press *New External Client App*.
+2. Name it Chabad Line and fill in your email. Under *API*, turn on *Enable OAuth*. As the callback URL give the address of your app (it is not used). Add the scope *Manage user data via APIs (api)*, turn on *Enable Client Credentials Flow*, and press Create.
+3. In the app’s *Policies*, press Edit, turn on *Enable Client Credentials Flow* there too, and in *Run As* put a user who may see and edit Contacts, Opportunities, Campaigns and Tasks. The app can do what that user can do, so do not give more than that.
+4. In its *Settings*, under OAuth Settings, open *Consumer Key and Secret* and copy both.
+5. In Setup, search for *My Domain* and copy the address. It ends in `.my.salesforce.com`.
+6. Put the three in Setup and press Connect. It says the name of your organization and how many people are there. New settings in Salesforce can take 10 minutes to work.
+
+**Fields of your own.** After it is connected, Setup shows lists of the fields in your Salesforce. Choose the checkbox for people who asked for no texts, the next Hebrew birthday and, if you have them, yahrzeits. All are optional. Until the checkbox for no texts is chosen, the app knows only about people who texted STOP.
+
+**What is what in Salesforce**
+
+| In the app | In Salesforce |
+| --- | --- |
+| People, phones, email, address | Contacts (cell, phone, home and other phone, one email, mailing address) |
+| Gifts | Opportunities that were won |
+| Events and who comes | Campaigns with a start date, and their members |
+| Groups | Active campaigns without a start date (the 60 changed last) |
+| Family | Contacts of the same household |
+| Calls, texts and notes | Completed tasks of that person |
+| Tags | Not used |
+
+Salesforce allows a number of requests a day. If it is used up, the app rests for 10 minutes and tries again. Everything else keeps working.
+
+## Home, suggested replies and an AI assistant
+
+- **Home** shows who is waiting for an answer and whom to call today. The lists come from the donor database in Setup; without one, Home shows only who is waiting and your own call list.
+- **Suggested replies** are off until you add your own Claude key: Settings, *Claude and other AI*. The key is kept encrypted. When you tap *Suggest replies*, the last 20 messages of that one conversation and the person's first name go to Anthropic, which keeps them for 30 days. Nothing is sent to the person until you press send. It uses the model `claude-opus-5-6`, usually 1¢ or 2¢ each time, and another Claude model answers if that one declines.
+- **An AI assistant that can look** is off too. Turning it on gives a private address to add in Claude or ChatGPT as a connector. It can see who is waiting, whom to call, people's details and conversations. It can't send, call or change anything. Whoever has the address can see the same, so treat it like a password. *Make a new address* stops the old one.
+
+## Sending videos and voice messages
+
+Phone companies accept only small files, so the server makes them smaller first. That needs *voicemail as text* (below); if you installed it before 1.5, run `bash programs/setup.sh` once more. A voice message can be 2 minutes and a video 40 seconds. Without it, only files that are already small (up to about half a megabyte) can go out. PHP also has to accept the file: set `upload_max_filesize` and `post_max_size` to 64M or so.
+
 ## Donations
 
 1. In Stripe, open Developers, API keys, and make a restricted key with Checkout Sessions, Customers, PaymentIntents and PaymentMethods, all with write. Put it in Setup, under *Stripe, for donations*. It is kept encrypted.
@@ -60,7 +101,7 @@ Learned while building this app. Read the steps above first.
 
 **How to work**
 
-- **Ask first:** which number people call today and who owns it, who should answer, what the menu should say, and whether they use CiviCRM or Stripe. Only set up what they use.
+- **Ask first:** which number people call today and who owns it, who should answer, what the menu should say, and whether they use CiviCRM, Salesforce or Stripe. Only set up what they use.
 - **Go one step at a time, in plain words.** This is a phone people depend on, so say before each step whether calls are affected.
 - **Write down how the number is set up in Twilio before you connect it**, with a screenshot, so you can put it back by hand if needed.
 - **Keep a CHANGES.md outside the app's folder** with every file you changed and why: an update replaces them.
@@ -71,6 +112,7 @@ Learned while building this app. Read the steps above first.
 - **Start with a spare number, not the main one.** Forward or move the main number only after a few days of normal calls.
 - **Use "Try it" in the Menu tab first.** It plays the menu without a call, and you can choose a regular day, Shabbat, Yom Tov or closed hours, so you don't have to wait for Friday.
 - **Then make one real call from a phone that is not in the ring list.** Calling from the phone that should ring tells you nothing.
+- **After connecting a donor database, change one person's details and look there.** The app writes to the real records, so check the first one before using it every day.
 - **Test texts only with your own phones.** A text can't be taken back, and each one costs money.
 - **A Twilio trial account only reaches numbers you verified there.** If nobody else can be called or texted, look at that before looking for a fault.
 
