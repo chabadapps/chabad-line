@@ -234,7 +234,8 @@ function wp_cache_get( $k, $g = '', $force = false, &$found = null ) {
 }
 function wp_cache_set( $k, $v, $g = '', $exp = 0 ) { $GLOBALS['cbm_sa_cache'][ $g ][ $k ] = $v; return true; }
 function wp_cache_add( $k, $v, $g = '', $exp = 0 ) { if ( isset( $GLOBALS['cbm_sa_cache'][ $g ][ $k ] ) ) return false; return wp_cache_set( $k, $v, $g ); }
-function wp_cache_delete( $k, $g = '' ) { unset( $GLOBALS['cbm_sa_cache'][ $g ][ $k ] ); return true; }
+/** Options are kept in memory for the request: after this they are read from the database again (another process may have changed them). */
+function wp_cache_delete( $k, $g = '' ) { if ( 'options' === $g ) { if ( 'notoptions' === $k ) $GLOBALS['cbm_sa_opt_miss'] = array(); else unset( $GLOBALS['cbm_sa_opt'][ $k ], $GLOBALS['cbm_sa_opt_miss'][ $k ] ); } unset( $GLOBALS['cbm_sa_cache'][ $g ][ $k ] ); return true; }
 
 /* ================= addresses ================= */
 function cbm_sa_base() { return rtrim( (string) CBM_SA_URL, '/' ); }

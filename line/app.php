@@ -38,7 +38,8 @@ function cbs_app( $extra ) {
 <script>var CBS = <?php echo wp_json_encode( $c, JSON_HEX_TAG ); ?>;
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.cbsInstall = e; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});</script>
-<script src="<?php echo esc_url( $u . 'messages.js?ver=' . filemtime( $d . 'messages.js' ) ); ?>"></script>
+<?php if ( ! cbs_me() ) : ?><script src="<?php echo esc_url( $u . 'menu.js?ver=' . filemtime( $d . 'menu.js' ) ); ?>"></script>
+<?php endif; ?><script src="<?php echo esc_url( $u . 'messages.js?ver=' . filemtime( $d . 'messages.js' ) ); ?>"></script>
 </body></html>
 <?php
 }

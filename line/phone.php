@@ -7,10 +7,10 @@
 if ( ! defined( 'ABSPATH' ) ) exit;
 
 function cbm_ph_peer( $n ) { return cbm_sms_e164( $n ) ?: 'private'; }
-function cbm_ph_vm( $id, $sec, $csid ) { // a voicemail was left
+function cbm_ph_vm( $id, $sec, $csid, $box = '' ) { // a voicemail was left
 	global $wpdb; $t = cbm_sms_table(); $x = $wpdb->get_row( $wpdb->prepare( "SELECT id, peer, status FROM $t WHERE sid = %s AND dir = 'cin'", $csid ), ARRAY_A );
 	if ( ! $x || 'voicemail' === $x['status'] || $sec < 1 || ! preg_match( '/^RE[0-9a-f]{32}$/', $id ) ) return false;
-	$wpdb->update( $t, array( 'status' => 'voicemail', 'error' => $sec, 'is_read' => 0, 'media' => wp_json_encode( array( array( 'id' => $id, 'type' => 'voicemail' ) ) ) ), array( 'id' => $x['id'] ) );
+	$wpdb->update( $t, array( 'status' => 'voicemail', 'error' => $sec, 'is_read' => 0, 'media' => wp_json_encode( array( array( 'id' => $id, 'type' => 'voicemail' ) + ( '' !== $box ? array( 'box' => $box ) : array() ) ) ) ), array( 'id' => $x['id'] ) );
 	return $x['peer'];
 }
 /** Only watches: always gives back what it got, so the menu does not change. */
@@ -21,19 +21,19 @@ add_filter( 'cb_ivr_answer', function ( $x, $step, $q, $p ) {
 		if ( 'start' === $step ) $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO $t (sid, dir, peer, body, media, status, is_read, created_at) VALUES (%s, 'cin', %s, '', '[]', 'calling', 1, %s)", $sid, cbm_ph_peer( $p['From'] ?? '' ), current_time( 'mysql', true ) ) );
 		if ( 'accept' === $step && '1' === ( $p['Digits'] ?? '' ) ) $wpdb->update( $t, array( 'status' => 'answered' ), array( 'sid' => (string) ( $p['ParentCallSid'] ?? '' ), 'dir' => 'cin' ) );
 		if ( 'recorded' === $step ) {
-			$sec = (int) ( $p['RecordingDuration'] ?? 0 ); $peer = cbm_ph_vm( (string) ( $p['RecordingSid'] ?? '' ), $sec, $sid );
-			if ( $peer ) cbm_push_notify( 'texts', cbm_ph_name( $peer ), 'New voicemail, ' . sprintf( '%d:%02d', intdiv( $sec, 60 ), $sec % 60 ), '/#voicemail', 'v' . $peer );
+			$sec = (int) ( $p['RecordingDuration'] ?? 0 ); $peer = cbm_ph_vm( (string) ( $p['RecordingSid'] ?? '' ), $sec, $sid, $box = cbm_menu_name( $q['b'] ?? '' ) );
+			if ( $peer ) cbm_push_notify( 'texts', cbm_ph_name( $peer ), 'New voicemail' . ( '' !== $box ? " for $box" : '' ) . ', ' . sprintf( '%d:%02d', intdiv( $sec, 60 ), $sec % 60 ), '/#voicemail', 'v' . $peer );
 		}
 	} catch ( Throwable $e ) {}
 	return $x;
 }, 20, 4 );
 /** The user's phone is about to ring, and shows our own number: tell who is calling. */
-add_action( 'cb_ivr_ringing', function ( $from ) {
+add_action( 'cb_ivr_ringing', function ( $from, $topic = '' ) {
 	try {
 		$p = cbm_ph_peer( $from ); $n = cbm_ph_name( $p ); $num = 'private' === $p ? '' : cbm_sms_pretty( $p ); $may = $n === $num ? cbm_sms_maybe( $p ) : '';
-		cbm_push_notify( 'texts', $n === $num && $may ? "Possibly $may" : $n, 'Incoming call' . ( $num && ( $n !== $num || $may ) ? " · $num" : '' ) . ( ( $b = cbm_line_brief( $p ) ) ? "\n$b" : '' ), 'private' === $p ? '/#recents' : '/#i/' . rawurlencode( $p ), 'call' . $p, true );
+		cbm_push_notify( 'texts', $n === $num && $may ? "Possibly $may" : $n, 'Incoming call' . ( $num && ( $n !== $num || $may ) ? " · $num" : '' ) . ( strlen( (string) $topic ) > 1 ? "\n$topic" : '' ) . ( ( $b = cbm_line_brief( $p ) ) ? "\n$b" : '' ), 'private' === $p ? '/#recents' : '/#i/' . rawurlencode( $p ), 'call' . $p, true );
 	} catch ( Throwable $e ) {}
-} );
+}, 10, 2 );
 function cbm_ph_name( $peer ) { return 'private' === $peer ? 'Private number' : ( ( cbm_sms_names( array( $peer ) )[ $peer ] ?? '' ) ?: cbm_sms_pretty( $peer ) ); }
 
 /** How incoming calls ended, and calls that were not noted (asked from Twilio, at most once a minute). */

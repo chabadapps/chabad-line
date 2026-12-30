@@ -137,7 +137,7 @@
 		side.addEventListener('touchstart', function (e) { ps = !pb && e.touches.length === 1 && side.scrollTop <= 0 && tab !== 'keys' && !finding && !sel && !e.target.closest('.sms-pl, input, .sms-tabs') ? [e.touches[0].clientX, e.touches[0].clientY] : null; pd = 0; }, { passive: true });
 		side.addEventListener('touchmove', function (e) { if (!ps) return; var y = e.touches[0].clientY - ps[1], x = Math.abs(e.touches[0].clientX - ps[0]); if (side.scrollTop > 0 || (!pd && (y < 0 || x > y))) { if (pd) pset(0); pd = 0; if (y < -4 || x > 10) ps = null; return; } if (y < 8) return; pd = Math.min(96, (y - 8) * .5); pset(pd, true); }, { passive: true });
 		var pend = function () { var d = pd; ps = null; pd = 0; if (!d) return; if (d < 64) { pset(0); return; } pb = true; pset(64); pe.classList.add('go'); if (navigator.vibrate) try { navigator.vibrate(10); } catch (x) {}
-			var all = [load(true), loadCalls(), new Promise(function (r) { setTimeout(r, 700); })]; if (tab === 'people') { week = null; ppl = null; all.push(loadPpl()); } Promise.all(all).catch(function () {}).then(function () { pb = false; pe.classList.remove('go'); pset(0); }); };
+			var all = [load(true), loadCalls(), new Promise(function (r) { setTimeout(r, 700); })]; if (tab === 'people') { week = null; ppl = null; all.push(loadPpl()); } if (tab === 'menu' && MN) all.push(MN.load(true)); Promise.all(all).catch(function () {}).then(function () { pb = false; pe.classList.remove('go'); pset(0); }); };
 		side.addEventListener('touchend', pend); side.addEventListener('touchcancel', function () { if (pd) pset(0); ps = null; pd = 0; });
 		side.addEventListener('scroll', onS, { passive: true }); $('.sms-list').addEventListener('scroll', onS, { passive: true });
 		var fing = false; side.addEventListener('touchmove', function () { fing = true; }, { passive: true }); side.addEventListener('wheel', function () { fing = true; }, { passive: true });
@@ -223,7 +223,15 @@
 		['recents', 'Recents', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7z'],
 		['msgs', 'Messages', 'M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H5.2L4 17.2V4h16v12z'],
 		['people', 'Contacts', 'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'],
-		['vm', 'Voicemail', 'M18.5 6C15.46 6 13 8.46 13 11.5c0 1.33.47 2.55 1.26 3.5H9.74A5.46 5.46 0 0 0 11 11.5C11 8.46 8.54 6 5.5 6S0 8.46 0 11.5 2.46 17 5.5 17h13c3.04 0 5.5-2.46 5.5-5.5S21.54 6 18.5 6zm-13 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7zm13 0a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z']];
+		['vm', 'Voicemail', 'M18.5 6C15.46 6 13 8.46 13 11.5c0 1.33.47 2.55 1.26 3.5H9.74A5.46 5.46 0 0 0 11 11.5C11 8.46 8.54 6 5.5 6S0 8.46 0 11.5 2.46 17 5.5 17h13c3.04 0 5.5-2.46 5.5-5.5S21.54 6 18.5 6zm-13 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7zm13 0a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z']].concat(C.staff || !window.CBSMenu ? [] : [['menu', 'Menu', 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z']]);
+	/* the tab "Menu" and its pages (#menu/...) are in menu.js */
+	var MN = null;
+	function mnGo(p) { if (!open || /^menu/.test(open)) { came = true; location.hash = 'menu/' + p; } else { history.replaceState(null, '', location.pathname + '#menu/' + p); route(); } }
+	function mnMake() {
+		if (C.staff || !window.CBSMenu) { if (tab === 'menu') tab = 'msgs'; return; }
+		MN = window.CBSMenu({ T: T, ic: ic, box: box, BAD: BAD, ask1: ask1, pop: pop, subPage: subPage, fd: fd, clock: clock, stamp: stamp, err: err, app: app, go: mnGo, back: back, quiet: vmStop, draw: function (f) { if (tab === 'menu') { if (f) lastTab = ''; drawList(); } },
+			busy: function () { var a = document.activeElement; return !!app.querySelector('.sms-dlg, .sms-pop') || !!(a && a.closest('.sms-mn') && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/checkbox|radio/.test(a.type)); } });
+	}
 	function clock(s) { return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + s % 60; }
 	function drawTabs() {
 		var h = TB.filter(function (t) { return !few() || t[0] !== 'keys'; }).map(function (t) { var n = t[0] === 'msgs' ? unread : t[0] === 'vm' ? C.vm || 0 : 0; return '<button type="button" data-tab="' + t[0] + '"' + (tab === t[0] ? ' aria-current="page"' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + t[2] + '"/></svg><span>' + t[1] + '</span>' + (n ? '<i aria-label="' + n + ' new">' + (n > 99 ? '99+' : n) + '</i>' : '') + '</button>'; }).join('');
@@ -235,7 +243,7 @@
 	function setTab(t) {
 		if (arch) { arch = false; deepA = false; if (location.hash === '#archived') history.replaceState(null, '', location.pathname); }
 		vmStop(); tab = t; store('cbs-tab', t); exp = null; lastTab = ''; sel = null; $('.sms-find').hidden = true; $('.sms-find input').value = ''; $('.sms-side').classList.remove('slim', 'mini'); cflt = ''; drawList(); roomy(); scr().scrollTop = 0;
-		if (t === 'recents' || t === 'vm') loadCalls(); if (t === 'people' || t === 'keys') loadPpl(); if (t === 'msgs') load(true);
+		if (MN) { MN.hush(); if (t === 'menu') MN.load(); } if (t === 'recents' || t === 'vm') loadCalls(); if (t === 'people' || t === 'keys') loadPpl(); if (t === 'msgs') load(true);
 	}
 	function loadCalls() { return T.api('sms/calls').then(function (d) { calls = d.items; C.vm = d.vm; drawList(); }).catch(function (x) { if (!calls) { calls = []; drawList(); err(x); } }); }
 	var week = null; function loadWeek() { if (week || !+ln.week) return; week = []; T.api('sms/week').then(function (d) { week = d; if (tab === 'people') drawList(); }).catch(function () { week = null; }); }
@@ -243,6 +251,7 @@
 	function acts(x, more) { var p = T.esc(x.peer), b = function (a, i, l) { return '<button type="button" data-a="' + a + '" data-p="' + p + '"><i>' + ic(i) + '</i><span>' + l + '</span></button>'; }; return x.peer === 'private' ? (more || '<p>The number is hidden.</p>') : (more || '') + '<div class="sms-acts">' + b('cl', 'call', 'Call') + b('ms', 'chat', 'Message') + b('nf', 'person', 'Details') + (+ln.notes && x.peer.charAt(0) === '+' ? b('nt', 'note', 'Note') : '') + (+ln.remind && x.peer.charAt(0) === '+' ? b('rm', 'bell', 'Remind') : '') + '</div>' + (!x.name && !C.staff && x.asked != null && x.peer.charAt(0) === '+' ? '<div class="sms-acts two">' + whoBtns(x) + '</div>' : ''); }
 	function drawTab() {
 		if (tab === 'keys') { drawKeys(); return; }
+		if (tab === 'menu') { var mh = MN.tab(), lm = $('.sms-list'), am = document.activeElement, ax = am && lm.contains(am) && am.dataset.id; if (mh !== lastTab) { lastTab = mh; lm.innerHTML = mh; if (ax) { am = lm.querySelector('input[data-id="' + ax + '"]'); if (am) am.focus({ preventScroll: true }); } } return; }
 		var li = $('.sms-list');
 		var q = $('.sms-find').hidden ? '' : $('.sms-find input').value.trim().toLowerCase(), dg = q.replace(/\D/g, ''), h = '', last = '';
 		var hit = function (x) { return !q || (x.name + ' ' + (x.maybe || '') + ' ' + x.num + ' ' + (x.body || '')).toLowerCase().indexOf(q) > -1 || (dg.length > 2 && x.peer.indexOf(dg) > -1); };
@@ -261,7 +270,7 @@
 			calls.filter(function (x) { return (tab === 'recents' || x.status === 'voicemail') && hit(x); }).forEach(function (x) {
 				var d = stamp(x.at).split(' · ')[0], id = 'c' + x.id, vm = tab === 'vm', kind = x.status === 'missed' ? 'miss' : x.dir === 'cal' ? 'out' : 'inc'; if (d !== last) { h += '<div class="sms-sec">' + T.esc(d) + '</div>'; last = d; }
 				var arrow = x.status === 'voicemail' ? TB[4][2] : kind === 'out' ? 'M9 5v2h6.59L4 18.59 5.41 20 17 8.41V15h2V5z' : kind === 'miss' ? 'M19.59 7L12 14.59 6.41 9H11V7H3v8h2v-4.59l7 7 9-9z' : 'M20 5.41L18.59 4 7 15.59V9H5v10h10v-2H8.41z';
-				h += '<button type="button" class="sms-row' + (vm && x['new'] ? ' un' : '') + (kind === 'miss' ? ' miss' : '') + '" data-r="' + id + '" aria-expanded="' + (exp === id) + '">' + av(x) + '<span class="sms-t"><b dir="auto">' + T.esc(label(x)) + '</b><span class="k"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + arrow + '"/></svg>' + T.esc(vm ? clock(x.sec) : called(x)) + '</span>' + (vm && x.body && exp !== id ? '<span class="tx" dir="auto">' + T.esc(x.body) + '</span>' : '') + '</span><span class="sms-d">' + hm(new Date(x.at)) + (vm && x['new'] ? '<i class="dot" aria-label="Not heard"></i>' : '') + '</span></button>' +
+				h += '<button type="button" class="sms-row' + (vm && x['new'] ? ' un' : '') + (kind === 'miss' ? ' miss' : '') + '" data-r="' + id + '" aria-expanded="' + (exp === id) + '">' + av(x) + '<span class="sms-t"><b dir="auto">' + T.esc(label(x)) + '</b><span class="k"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + arrow + '"/></svg>' + T.esc(vm ? clock(x.sec) + (vmBox(x) ? ' · for ' + vmBox(x) : '') : called(x)) + '</span>' + (vm && x.body && exp !== id ? '<span class="tx" dir="auto">' + T.esc(x.body) + '</span>' : '') + '</span><span class="sms-d">' + hm(new Date(x.at)) + (vm && x['new'] ? '<i class="dot" aria-label="Not heard"></i>' : '') + '</span></button>' +
 					(exp === id ? '<div class="sms-ex">' + acts(x, x.status === 'voicemail' ? (vmText(x)) + player(x) : recs(x)) + '</div>' : '');
 			});
 			if (!last) h = '<p class="sms-none">' + (q ? 'Nothing found.' : tab === 'vm' ? 'No voicemails.' : 'No calls yet. Calls to and from ' + C.num + ' show up here.') + '</p>';
@@ -271,7 +280,7 @@
 	/* Recents, like Samsung's Phone app (One UI 9): an arrow, the name, the time; a tapped call opens as its own card. Calls of one person in a row are together: Name (2) */
 	function long(s) { var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), o = []; if (h) o.push(h + (h === 1 ? ' hr' : ' hrs')); if (m) o.push(m + (m === 1 ? ' min' : ' mins')); if (s % 60 && !h || !o.length) o.push(s % 60 + ' sec'); return o.join(' '); }
 	function kind(x) { return x.status === 'voicemail' ? 'vm' : x.status === 'missed' ? 'miss' : x.dir === 'cal' ? 'out' : 'inc'; }
-	function said(x) { var k = kind(x), n = { 'class': 'class line' + (x.sec ? ', ' + long(x.sec) : ''), calling: 'on the line now', busy: 'busy', noanswer: 'no answer', nogo: 'not connected' }[x.status]; return k === 'vm' ? 'Voicemail, ' + long(x.sec) : k === 'miss' ? 'Missed call' : (k === 'out' ? 'Outgoing call' : 'Incoming call') + ', ' + (n || (x.dir === 'cin' && x.status !== 'done' ? 'on the line now' : long(x.sec))) + (x.by ? ' · ' + (x.mine ? 'You' : x.by) : ''); }
+	function said(x) { var k = kind(x), n = { 'class': 'class line' + (x.sec ? ', ' + long(x.sec) : ''), calling: 'on the line now', busy: 'busy', noanswer: 'no answer', nogo: 'not connected' }[x.status]; return k === 'vm' ? 'Voicemail, ' + long(x.sec) + (vmBox(x) ? ' · for ' + T.esc(vmBox(x)) : '') : k === 'miss' ? 'Missed call' : (k === 'out' ? 'Outgoing call' : 'Incoming call') + ', ' + (n || (x.dir === 'cin' && x.status !== 'done' ? 'on the line now' : long(x.sec))) + (x.by ? ' · ' + (x.mine ? 'You' : x.by) : ''); }
 	var AR = { vm: TB[4][2], out: 'M9 5v2h6.59L4 18.59 5.41 20 17 8.41V15h2V5z', miss: 'M19.59 7L12 14.59 6.41 9H11V7H3v8h2v-4.59l7 7 9-9z', inc: 'M20 5.41L18.59 4 7 15.59V9H5v10h10v-2H8.41z' };
 	function recents(l) {
 		var g = [], h = '', day = ''; l.forEach(function (x) { var p = g[g.length - 1], d = stamp(x.at).split(' · ')[0]; if (p && p.d === d && p.x.peer === x.peer && kind(p.x) === kind(x) && x.peer !== 'private') p.l.push(x); else g.push({ d: d, x: x, l: [x] }); });
@@ -286,6 +295,7 @@
 		});
 		return h ? (h + '</div>').replace(/<div class="sms-rc"><\/div>/g, '') : '';
 	}
+	function vmBox(x) { return x.media && x.media[0] && x.media[0].box || ''; } // the number of the menu they chose
 	function vmText(x) { return x.body ? '<p class="full" dir="auto">' + T.esc(x.body) + '</p>' : x.media[0] && x.media[0].none ? '<p class="full">No words were heard.</p>' : Date.now() - new Date(x.at) < 9e5 ? '<p class="full">The text is on its way…</p>' : ''; }
 	/* the voicemail player: one sound at a time; the buttons on the screen only show and steer it, so a redraw never stops it */
 	var vp = null, SP = [1, 1.25, 1.5, 2, 0.75];
@@ -464,7 +474,7 @@
 	}
 	function topRoom() { return phone() ? Math.max(0, $('.sms-top').offsetHeight - 68) : 60; }
 	function label(x) { return x.name || (x.maybe ? 'Possibly ' + x.maybe : x.num); }
-	function page(p) { return p === 'new' || p === 'settings' || p === 'minyan' || p === 'class' || /^(lists|groups)(\/\w+)?$/.test(p || ''); }
+	function page(p) { return p === 'new' || p === 'settings' || p === 'minyan' || p === 'class' || /^(lists|groups)(\/\w+)?$/.test(p || '') || /^menu\//.test(p || ''); }
 	function known(p) { var f = function (x) { return x.peer === p; }; return (items || []).filter(f)[0] || (ppl || []).filter(f)[0] || (calls || []).filter(f).map(function (x) { return { peer: p, name: x.name, maybe: x.maybe, num: x.num }; })[0] || (cl && cl.items || []).filter(f)[0] || { peer: p, name: '', num: p.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '($1) $2-$3') }; }
 	function head(x) { return av(x) + '<span><b dir="auto">' + T.esc(label(x)) + '</b>' + (!x.name && x.maybe ? '<small>' + T.esc(x.num) + '</small>' : '') + '</span>'; }
 	/* tap the name or number at the top: Details, like Google Messages (address #i/<number>) */
@@ -669,16 +679,18 @@
 	function back() {
 		if (detail) { if (deep || side1) history.back(); else { history.replaceState(null, '', location.pathname + '#c/' + encodeURIComponent(open)); route(); } return; }
 		if (open === 'settings' && setG) { if (setDeep) history.back(); else { history.replaceState(null, '', location.pathname + '#settings'); route(); } return; }
+		if (/^menu\//.test(open || '') && came) { history.back(); return; }
 		if (came) { came = setDeep; history.back(); } else { history.replaceState(null, '', location.pathname); route(); }
 	}
 	function route() {
-		var m = location.hash.match(/^#(?:(new|settings(?:\/\w+)?|minyan|class|(?:lists|groups)(?:\/\w+)?)|[ci]\/(.+))$/), p = null;
+		var m = location.hash.match(/^#(?:(new|settings(?:\/\w+)?|minyan|class|(?:lists|groups)(?:\/\w+)?|menu(?:\/\w+)+)|[ci]\/(.+))$/), p = null;
 		try { p = m ? m[1] || decodeURIComponent(m[2]) : null; } catch (x) {}
 		setG = ''; if (/^settings/.test(p || '')) { setG = p.slice(9); p = 'settings'; if (!setG) setDeep = false; } if (!p) setDeep = false;
-		detail = !!p && location.hash.slice(0, 3) === '#i/'; if (!detail) { deep = false; side1 = false; } if (location.hash === '#voicemail') { history.replaceState(null, '', location.pathname); tab = 'vm'; loadCalls(); } if (location.hash === '#recents') { history.replaceState(null, '', location.pathname); tab = 'recents'; loadCalls(); } if (location.hash === '#week') { history.replaceState(null, '', location.pathname); tab = 'people'; week = null; loadPpl(); loadWeek(); } if (location.hash === '#archived') tab = 'msgs'; if (p === 'new' && !phone()) tab = 'msgs';
+		detail = !!p && location.hash.slice(0, 3) === '#i/'; if (!detail) { deep = false; side1 = false; } if (location.hash === '#voicemail') { history.replaceState(null, '', location.pathname); tab = 'vm'; loadCalls(); } if (location.hash === '#recents') { history.replaceState(null, '', location.pathname); tab = 'recents'; loadCalls(); } if (location.hash === '#week') { history.replaceState(null, '', location.pathname); tab = 'people'; week = null; loadPpl(); loadWeek(); } if (location.hash === '#menu') { history.replaceState(null, '', location.pathname); if (MN) tab = 'menu'; } if (location.hash === '#archived') tab = 'msgs'; if (p === 'new' && !phone()) tab = 'msgs';
 		vmStop(); sel = null; arch = location.hash === '#archived' || (arch && !!p); if (!arch) deepA = false;
 		if (!p || location.hash === '#find') findOn(location.hash === '#find'); open = p; if (!p) came = false; if (!!p !== app.classList.contains('sms-open')) { app.classList.add('moved'); clearTimeout(mvT); mvT = setTimeout(function () { app.classList.remove('moved'); }, 320); } /* only when a page opens or closes, never between the tabs */ app.classList.toggle('sms-open', !!p); drawList();
-		if (C.staff && (p === 'minyan' || p === 'class' || /^(lists|groups)/.test(p || '') || (p === 'new' && few()))) { history.replaceState(null, '', location.pathname); route(); return; }
+		if (C.staff && (p === 'minyan' || p === 'class' || /^(lists|groups|menu)/.test(p || '') || (p === 'new' && few()))) { history.replaceState(null, '', location.pathname); route(); return; }
+		if (MN) { if (/^menu\//.test(p || '')) { MN.open(p.slice(5)); return; } MN.close(); }
 		if (p === 'settings') (C.staff ? staffSet : settings)(); else if (/^lists/.test(p || '')) lists(p.slice(6)); else if (/^groups/.test(p || '')) groups(p.slice(7)); else if (p === 'class') klass(); else if (p === 'minyan') minyan(); else if (p === 'new') newChat(); else if (detail) info(p); else if (p) thread(p); else { cur = null; seq++; $('.sms-main').innerHTML = '<div class="sms-hello">' + ic('chat') + '<h2>Chabad Line</h2><p>Calls and texts of ' + C.num + '.</p></div>'; }
 	}
 
@@ -785,21 +797,22 @@
 		clearTimeout(klT); var e = $('.sms-kl'), v = live && live.querySelector('.kp'), n = klN; if (!e && !v) return;
 		T.api('sms/class').then(function (d) { if (n === klN) { kl = d; klDraw(); } }).catch(function (x) { if (e && e.isConnected && !kl) e.innerHTML = '<p>' + T.esc(x.message) + '</p>'; }).then(function () { clearTimeout(klT); if (document.visibilityState === 'visible' || v) klT = setTimeout(klLoad, kl && (kl.live || kl.here.length) ? 4000 : 20000); else document.addEventListener('visibilitychange', klLoad, { once: true }); });
 	}
+	function ckey() { var k = ln.ckey; return !k || k === 'the pound key' ? '#' : k; } // the number of the class line in the menu
 	function many(n, a, b) { return n + ' ' + (n === 1 ? a : b); }
 	function klHere() { // who is on the line; the ones with a raised hand first
-		var l = kl.here, on = kl.live && kl.live.on; return l.length ? l.map(function (x) { return '<div class="sms-op sms-bk1' + (x.h ? ' hand' : '') + '"><span dir="auto">' + T.esc(x.name) + '<small>' + (!on ? 'Waiting' : x.h ? 'Raised a hand' : x.m ? 'Listening' : 'Can speak') + '</small></span>' + (on ? '<button type="button" data-k1="mute" data-c="' + x.c + '" data-on="' + (x.m ? 0 : 1) + '">' + (x.m ? 'Let speak' : 'Mute') + '</button>' : '') + '</div>'; }).join('') + (on && l.length > 1 ? '<div class="sms-op sms-2b"><button type="button" data-k1="all" data-on="1">Mute everyone</button><button type="button" data-k1="all" data-on="0">Let everyone speak</button></div>' : '') : '<p>' + (on ? 'No one is on the line yet. People call ' + PH + ' and press #.' : '') + '</p>'; }
+		var l = kl.here, on = kl.live && kl.live.on; return l.length ? l.map(function (x) { return '<div class="sms-op sms-bk1' + (x.h ? ' hand' : '') + '"><span dir="auto">' + T.esc(x.name) + '<small>' + (!on ? 'Waiting' : x.h ? 'Raised a hand' : x.m ? 'Listening' : 'Can speak') + '</small></span>' + (on ? '<button type="button" data-k1="mute" data-c="' + x.c + '" data-on="' + (x.m ? 0 : 1) + '">' + (x.m ? 'Let speak' : 'Mute') + '</button>' : '') + '</div>'; }).join('') + (on && l.length > 1 ? '<div class="sms-op sms-2b"><button type="button" data-k1="all" data-on="1">Mute everyone</button><button type="button" data-k1="all" data-on="0">Let everyone speak</button></div>' : '') : '<p>' + (on ? 'No one is on the line yet. People call ' + PH + ' and press ' + ckey() + '.' : '') + '</p>'; }
 	function klDraw() {
 		var v = live && live.querySelector('.kp'), e = $('.sms-kl'), a = kl.live, h = klHere(); if (v && v.dataset.h !== h) { v.dataset.h = h; v.innerHTML = '<div class="sms-mnc"><b>' + kl.here.length + '</b><span>on the line</span></div>' + h; }
 		if (!e) return; var k = JSON.stringify([kl, klOp]); if (e.dataset.k === k) return; e.dataset.k = k; var y = e.scrollTop, op = function (c, t, s) { return '<button type="button" class="sms-op" data-k1="' + c + '"><span>' + t + (s ? '<small>' + s + '</small>' : '') + '</span></button>'; };
 		e.innerHTML = (a ? '<h3 dir="auto">' + T.esc(a.title) + '</h3><div class="sms-card"><div class="sms-mnc"><b>' + kl.here.length + '</b><span>' + (a.on ? 'listening now' + (a.rec ? ', recording' : '') : a.left ? 'on the line. You left the class.' : 'on the line. Connecting you…') + '</span></div>' + (a.on || kl.here.length ? h : '') + (a.on ? '' : op('go', a.left ? 'Go back in' : 'Call again', a.left ? 'People can stay on the line for 3 minutes' : '')) + op('end', 'End the class') + '</div>' :
-			'<h3>Live class</h3><div class="sms-card">' + (kl.here.length ? '<div class="sms-mnc"><b>' + kl.here.length + '</b><span>waiting for the class</span></div>' + h : '') + op('go', 'Start a class', 'You teach by phone or in the app. People listen by phone.') + op('inv', 'Copy the invitation', 'Call ' + PH + ' and press #') + '</div><p class="nt">When no class is on, callers hear ' + (kl.next ? '“The next class: ' + T.esc(kl.next) + '”' : 'that there is no class right now') + ' and can choose a recorded one. You can change this in Settings.</p>') +
+			'<h3>Live class</h3><div class="sms-card">' + (kl.here.length ? '<div class="sms-mnc"><b>' + kl.here.length + '</b><span>waiting for the class</span></div>' + h : '') + op('go', 'Start a class', 'You teach by phone or in the app. People listen by phone.') + op('inv', 'Copy the invitation', 'Call ' + PH + ' and press ' + ckey()) + '</div><p class="nt">When no class is on, callers hear ' + (kl.next ? '“The next class: ' + T.esc(kl.next) + '”' : 'that there is no class right now') + ' and can choose a recorded one. You can change this in Settings.</p>') +
 			'<h3>Recorded classes</h3><div class="sms-card">' + kl.items.map(function (x) {
 				var o = klOp === x.id, s = [new Date(x.at * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' })]; if (x.file) s.push(long(x.sec > 59 ? Math.round(x.sec / 60) * 60 : x.sec)); if (x.came.length) s.push(many(x.came.length, 'person', 'people') + ' came'); s.push(x.wait ? 'the recording is being prepared…' : x.bad ? 'the recording could not be saved' : !x.file ? 'not recorded' : x.on ? 'on the phone line' : 'only here');
 				var b = function (c, t) { return '<button type="button" data-k1="' + c + '" data-id="' + x.id + '">' + t + '</button>'; };
 				return '<button type="button" class="sms-op" data-k1="open" data-id="' + x.id + '" aria-expanded="' + o + '"><span dir="auto">' + T.esc(x.title) + '<small>' + s.join(' · ') + '</small></span></button>' + (o ? '<div class="sms-op sms-ko">' + (x.file ? player({ id: 'k' + x.id, sec: x.sec }, 'Class') : '') + '<div class="sms-2b">' + (x.file ? b('pub', x.on ? 'Take off the phone line' : 'Put on the phone line') : '') + b('name', 'Rename') + (x.came.length ? b('came', 'Who came') : '') + b('del', 'Delete') + '</div></div>' : '');
 			}).join('') + op('up', 'Add a recording', 'From this device, for callers to hear') + '</div>'; e.scrollTop = y; vmShow();
 	}
-	function klInv() { copy('Join our class by phone: call ' + PH + ' and press #.' + (kl.next ? ' ' + kl.next + '.' : ''), 'Copied. You can paste it in a message.'); }
+	function klInv() { copy('Join our class by phone: call ' + PH + ' and press ' + ckey() + '.' + (kl.next ? ' ' + kl.next + '.' : ''), 'Copied. You can paste it in a message.'); }
 	function klGo(again1) {
 		var me = 'About 1¢ a minute for you, and 1¢ a minute for each person who calls.' + (+ln.classrec ? ' It is recorded.' : ''), w = how(), rd = function (v, t) { return '<label class="sms-op"><span>' + t + '</span><input type="radio" name="via" value="' + v + '"' + ((w === 'carrier' ? 'tel' : 'web') === v ? ' checked' : '') + '></label>'; };
 
@@ -1013,7 +1026,7 @@
 			'<h3>Call recording</h3><div class="sms-card">' + sw('rec', +o.rec, 'Record button', 'Shows in the app during calls through ' + C.num + '. Recordings are saved in the conversation and kept on your own server.') + (+o.rec ? sw('recask', store('cbs-recask') !== 'go', 'Confirm before recording', 'Shows the price first: about ¼¢ a minute. When this is off, Record starts right away.') : '') + sw('recall', +o.recall, 'Record every call', 'Starts by itself when a call connects. About ¼¢ a minute.') + sw('rectell', +o.rectell, 'Tell the other person', 'Says “This call may be recorded” before you’re connected.') + sw('ai', +o.ai, 'Call notes', 'After a recorded call: a short summary and a to-do list, in the conversation' + (+o.civi ? ' and in CiviCRM' : '') + '. Written on your own server, so it costs nothing and no other company hears it.') + '</div><p class="nt">In some states, like New York, only you have to agree. In others, like Pennsylvania, Florida and California, everyone does. The app reminds you when you tap Record on a number from there.</p>' +
 			'<h3>Call lists</h3><div class="sms-card">' + sw('lists', +o.lists, 'Call lists', 'Donors, members or a list of your own: one person after another, with their last gift.') + (+o.lists ? bt('lists', 'Open call lists') : '') + '</div>' +
 			'<h3>Group texts</h3><div class="sms-card">' + sw('groups', +o.groups, 'Group texts', 'Text a whole group at once, with first names, and see who answered. About 1½¢ for each person.') + (+o.groups ? bt('groups', 'Open group texts') : '') + '</div>' +
-			'<h3>Class line</h3><div class="sms-card">' + sw('class', +o['class'], 'Class line', 'People call ' + C.num + ' and press # to hear a live class, or a recorded one. About 1¢ a minute for each person.') + (+o['class'] ? bt('class', 'Open the class line') + sw('classrec', +o.classrec, 'Record live classes', 'People are told, and can hear the class later by phone. About ¼¢ a minute.') + sw('classmute', +o.classmute, 'Listeners start muted', 'They press star to raise a hand, and you let them speak.') + ta('classnext', 'When is the next class?', 'Callers hear this when no class is on. For example: Tuesday at 8 PM. It can stay empty.') : '') + '</div>' +
+			'<h3>Class line</h3><div class="sms-card">' + sw('class', +o['class'], 'Class line', 'People call ' + C.num + ' and press ' + ckey() + ' to hear a live class, or a recorded one. About 1¢ a minute for each person.') + (+o['class'] ? bt('class', 'Open the class line') + sw('classrec', +o.classrec, 'Record live classes', 'People are told, and can hear the class later by phone. About ¼¢ a minute.') + sw('classmute', +o.classmute, 'Listeners start muted', 'They press star to raise a hand, and you let them speak.') + ta('classnext', 'When is the next class?', 'Callers hear this when no class is on. For example: Tuesday at 8 PM. It can stay empty.') : '') + '</div>' +
 			'<h3>Helpers</h3><div class="sms-card">' + sw('team', +o.teamon, 'Shared inbox', 'Helpers sign in at ' + C.host + ' with their own password. They answer texts and call over the internet from ' + C.num + '.') + (+o.teamon ? o.team.map(function (x) { return row('button type="button" class="sms-op" data-d="mate" data-id="' + x.id + '"', T.esc(x.name), (x.all ? 'Sees every conversation' : 'Sees only what you give them') + (x.last ? '. Signed in ' + new Date(x.last * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '. Not signed in yet')); }).join('') + bt('mateadd', 'Add a helper') : '') + '</div><p class="nt">Helpers never see your notes, reminders, recordings, call notes or Settings.</p>' +
 			'<h3>Blocking</h3><div class="sms-card">' + sw('block', +o.block, 'Block numbers', 'Blocked callers hear a busy signal. Their texts stay hidden.') + sw('hidden', +o.hidden, 'Block private numbers', 'Callers whose number is private hear a busy signal.') + '</div>' +
 			'<h3>Blocked people' + (o.list.length ? ' (' + o.list.length + ')' : '') + '</h3><div class="sms-card">' + (o.list.length ? o.list.map(function (x) { return row('div class="sms-op sms-bk1"', T.esc(x.name || x.num), x.name ? T.esc(x.num) : '', '<button type="button" data-d="unblock" data-p="' + T.esc(x.peer) + '">Unblock</button>'); }).join('') : '<p>No one is blocked. To block someone, open their conversation, tap ⋮ and choose Block.</p>') + '</div>' +
@@ -1103,10 +1116,11 @@
 		});
 	}
 
-	shell(); ask(); badge(C.unread);
+	mnMake(); shell(); if (MN) { $('.sms-list').addEventListener('click', function (e) { if (tab === 'menu') MN.click(e); }); $('.sms-list').addEventListener('change', function (e) { if (tab === 'menu') MN.change(e); }); }
+	ask(); badge(C.unread);
 	function leaveGuard() { // the installed app: under the list lies a marked copy of it; Back lands there and asks once more
 		var base = location.pathname + location.search, h = location.hash, st = history.state, seen = false; try { seen = sessionStorage.getItem('cbs-guard') === '1'; sessionStorage.setItem('cbs-guard', '1'); } catch (x) {}
-		if (st && st.cbsGuard) history.pushState(null, '', base); else if (!seen) { history.replaceState({ cbsGuard: 1 }, '', base); if (!/^#(voicemail|recents|week)$/.test(h)) history.pushState(null, '', base); if (h && h !== '#') history.pushState(null, '', base + h); }
+		if (st && st.cbsGuard) history.pushState(null, '', base); else if (!seen) { history.replaceState({ cbsGuard: 1 }, '', base); if (!/^#(voicemail|recents|week|menu)$/.test(h)) history.pushState(null, '', base); if (h && h !== '#') history.pushState(null, '', base + h); }
 		if (h && h !== '#') came = true;
 		window.addEventListener('popstate', function (e) {
 			var old = $1('.sms-leave'); if (!(e.state && e.state.cbsGuard)) { if (old) old.remove(); return; }

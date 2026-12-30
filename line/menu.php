@@ -5,7 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 function cb_ivr_opt( $k ) { $o = (array) get_option( 'cb_ivr', array() ); return (string) ( $o[ $k ] ?? '' ); }
 function cb_ivr_url( $step, $q = array() ) { return esc_url_raw( add_query_arg( $q, ( cbl( 'api' ) . 'cb/v1/ivr/' ) . cb_ivr_opt( 'key' ) . '/' . $step ) ); }
 function cb_ivr_x( $s ) { return htmlspecialchars( (string) $s, ENT_XML1 | ENT_QUOTES, 'UTF-8' ); }
-function cb_ivr_say( $t ) { return '<Say voice="Polly.Joanna-Neural">' . cb_ivr_x( $t ) . '</Say>'; }
+function cb_ivr_say( $t ) { $x = apply_filters( 'cb_ivr_say', null, (string) $t ); return null !== $x ? $x : '<Say voice="Polly.Joanna-Neural">' . cb_ivr_x( $t ) . '</Say>'; }
 /** {key: l = title, do = ring | info, say = what callers hear}; 9 = urgent, 0 = a message, # = the class line. */
 function cb_ivr_menu() { $m = get_option( 'cbl_menu' ); return is_array( $m ) ? $m : cbl_menu_default(); }
 function cb_ivr_topics() { $o = array(); foreach ( cb_ivr_menu() as $k => $x ) $o[ (string) $k ] = $x['l']; return $o + array( '9' => 'Urgent', '0' => 'Message' ); }
@@ -66,6 +66,7 @@ function cb_ivr_ring( $topic, $p ) {
 }
 
 function cb_ivr_step( $step, $q, $p ) {
+	$x = apply_filters( 'cb_ivr_menu', null, $step, $q, $p ); if ( null !== $x ) return $x; // the menu made in Chabad Line (menu-tab.php); what follows is the simple menu from Setup: it answers when that one is off or fails
 	$topics = cb_ivr_topics(); $t = isset( $topics[ $q['t'] ?? '' ] ) ? (string) $q['t'] : '0';
 	switch ( $step ) {
 		case 'start':
@@ -111,7 +112,7 @@ function cb_ivr_mail( $t, $q, $p ) {
 	$r = wp_remote_get( 'https://api.twilio.com/2010-04-01/Accounts/' . ( $c['TWILIO_ACCOUNT_SID'] ?? '' ) . '/Recordings/' . $sid . '.mp3', array( 'timeout' => 10, 'headers' => array( 'Authorization' => 'Basic ' . base64_encode( ( $c['TWILIO_API_KEY_SID'] ?? '' ) . ':' . ( $c['TWILIO_API_KEY_SECRET'] ?? '' ) ) ) ) );
 	if ( ! is_wp_error( $r ) && 200 === wp_remote_retrieve_response_code( $r ) ) { $file = get_temp_dir() . 'voicemail-' . wp_date( 'Y-m-d-His' ) . '-' . substr( $sid, -6 ) . '.mp3'; if ( ! file_put_contents( $file, wp_remote_retrieve_body( $r ) ) ) $file = ''; }
 	$d = substr( preg_replace( '/\D/', '', (string) ( $q['from'] ?? '' ) ), -10 ); $who = 10 === strlen( $d ) ? substr( $d, 0, 3 ) . '-' . substr( $d, 3, 3 ) . '-' . substr( $d, 6 ) : 'unknown number';
-	$topic = cb_ivr_topics()[ $t ];
+	$b = cbm_menu_item( cbm_menu(), $q['b'] ?? '' ); $topic = $b ? $b['name'] : cb_ivr_topics()[ $t ]; if ( ! empty( $b['urgent'] ) ) $t = '9';
 	$ok = wp_mail( cb_ivr_opt( 'email' ), ( '9' === $t ? 'URGENT voicemail' : 'Voicemail' ) . " from $who: $topic",
 		"New message on the Chabad phone line, {$GLOBALS['cbl']['pnum']}.\n\nFrom: $who\nMenu choice: $topic\nTime: " . wp_date( 'l, F j, g:i A', null, new DateTimeZone( cbl( 'tz' ) ) ) . "\nLength: $sec seconds\n\n" . ( $file ? 'The recording is attached.' : ( "The recording could not be attached. You can listen to it in Chabad Line: " . cbl( 'url/' ) . "#voicemail" ) ), '', $file ? array( $file ) : array() );
 	if ( $ok ) set_transient( 'cb_ivr_m_' . $sid, 1, DAY_IN_SECONDS );

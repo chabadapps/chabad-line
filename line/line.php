@@ -44,6 +44,7 @@ add_filter( 'cb_ivr_answer', function ( $x, $step, $q, $p ) {
  * (it waits). Starts by itself once a text from our number has been delivered (A2P registration). The registration covers people who texted us first or
  * signed up, so who = texted is the default; who = all is the owner's own choice. */
 function cbm_line_wants( $step, $q, $p ) {
+	if ( cbm_menu_on() ) return cbm_menu_wants( $step, $q, $p );
 	$k = (string) ( $p['Digits'] ?? '' ); $one = (string) ( $q['one'] ?? '' );
 	if ( 'key' === $step ) return in_array( $k, array( '0', '2', '4', '5', '7', '9' ), true ) || '1' === $k;
 	return 'message' === $step && ( ! empty( $q['why'] ) || ! in_array( (string) ( $q['t'] ?? '0' ), array( '3', '6', '8' ), true ) );
@@ -130,7 +131,7 @@ add_action( 'cbm_sched_tick', 'cbm_line_crm_run', 100 ); // after the voicemail 
 /* ---------- Settings ---------- */
 function cbm_line_state() {
 	$o = cbm_line(); $n = cbm_sms_names( array_keys( cbm_line_list() ) ); $l = array(); foreach ( cbm_line_list() as $p => $at ) $l[] = array( 'peer' => $p, 'name' => $n[ $p ] ?? '', 'num' => cbm_sms_pretty( $p ) );
-	return array( 'team' => cbs_team(), 'teamon' => (int) $o['team'] ) + $o + array( 'list' => $l, 'wait' => cbm_line_waiting(), 'ready' => cbm_sms_ready(), 'now' => cb_ivr_quiet() ? 'quiet' : ( cbm_line_paused() ? 'paused' : ( cbm_line_shut() ? 'shut' : 'open' ) ) );
+	return array( 'team' => cbs_team(), 'teamon' => (int) $o['team'] ) + $o + array( 'ckey' => cbm_menu_class_key(), 'list' => $l, 'wait' => cbm_line_waiting(), 'ready' => cbm_sms_ready(), 'now' => cb_ivr_quiet() ? 'quiet' : ( cbm_line_paused() ? 'paused' : ( cbm_line_shut() ? 'shut' : 'open' ) ) );
 }
 function cbm_line_r_save( WP_REST_Request $req ) {
 	$k = (string) $req['k']; $v = trim( (string) $req['v'] ); $o = (array) get_option( 'cbm_line', array() ); $bad = new WP_Error( 'cbm', 'This could not be saved.', array( 'status' => 400 ) );

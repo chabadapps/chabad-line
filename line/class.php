@@ -67,10 +67,10 @@ add_filter( 'cb_ivr_answer', function ( $x, $step, $q, $p ) {
 /** Callers. After all other steps, so the usual menu, blocking and the list of calls work as always. */
 add_filter( 'cb_ivr_answer', function ( $x, $step, $q, $p ) {
 	if ( null !== $x ) return $x; $k = (string) ( $p['Digits'] ?? '' );
-	if ( 'start' !== $step && 0 !== strpos( $step, 'class' ) && ! ( 'key' === $step && '#' === $k ) ) return $x;
+	if ( 'start' !== $step && 0 !== strpos( $step, 'class' ) && ! ( 'key' === $step && '#' === $k && ! cbm_menu_on() ) ) return $x; // with the menu of menu.php, a number of the menu leads to step "class"
 	try {
 		$o = cbm_line(); $s = cbm_class_live(); $sid = (string) ( $p['CallSid'] ?? '' ); global $wpdb;
-		if ( 'start' === $step ) return $o['class'] && cbm_class_on( $s ) && ! cb_ivr_quiet() ? preg_replace( '/(<Gather[^>]*>)/', '$1' . cb_ivr_say( 'A class is going on now. To join, press the pound key.' ), cb_ivr_step( 'start', $q, $p ), 1 ) : $x;
+		if ( 'start' === $step ) return $o['class'] && cbm_class_on( $s ) && ! cb_ivr_quiet() && empty( $q['again'] ) && ( $ck = cbm_menu_on() ? cbm_menu_class_key() : 'the pound key' ) ? preg_replace( '/(<Gather[^>]*>)/', '$1' . cb_ivr_say( "A class is going on now. To join, press $ck." ), cb_ivr_step( 'start', $q, $p ), 1 ) : $x;
 		if ( 'classev' === $step ) { cbm_class_ev( $p ); return ''; }
 		if ( 'classrec' === $step ) { cbm_class_rec( cbm_class_id( $q ), $p ); return ''; }
 		if ( 'classyou' === $step ) return cb_ivr_say( 'You can speak now.' );
@@ -120,7 +120,7 @@ function cbm_class_rec( $id, $p ) {
 	$r = (string) ( $p['RecordingSid'] ?? '' ); $sec = (int) ( $p['RecordingDuration'] ?? 0 ); if ( ! $id || ! preg_match( '/^RE[0-9a-f]{32}$/', $r ) ) return;
 	cbm_class_all( function ( $l ) use ( $id, $r, $sec ) { foreach ( $l as $i => $x ) if ( $x['id'] === $id && isset( $x['re'][ $r ] ) && ! $x['re'][ $r ] ) $l[ $i ]['re'][ $r ] = max( 1, $sec ); return $l; } ); cbm_class_bg( 'cbm_class_work();' );
 }
-function cbm_class_bg( $code ) { if ( function_exists( 'exec' ) ) try { @exec( 'cd ' . escapeshellarg( untrailingslashit( ABSPATH ) ) . ' && (sleep 2; ' . cbl_php() . ' cron.php run ' . escapeshellarg( $code ) . ') >/dev/null 2>&1 &' ); } catch ( Throwable $e ) {} }
+function cbm_class_bg( $code ) { if ( ! defined( 'CBM_NO_BG' ) && function_exists( 'exec' ) ) try { @exec( 'cd ' . escapeshellarg( untrailingslashit( ABSPATH ) ) . ' && (sleep 2; ' . cbl_php() . ' cron.php run ' . escapeshellarg( $code ) . ') >/dev/null 2>&1 &' ); } catch ( Throwable $e ) {} }
 
 /** The class is over: who listened is kept, whoever is still on the line is let go. */
 function cbm_class_end() {

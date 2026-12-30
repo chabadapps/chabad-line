@@ -24,7 +24,7 @@ if ( ! $cbm_cli ) {
 
 $cmd = $argv[1] ?? '';
 if ( 'run' === $cmd ) { // one job in its own process, started by the app itself
-	if ( preg_match( "/^(cbm_(?:vt_run|an_run|class_[a-z]+|grp_[a-z]+|rec_[a-z]+))\\((?:\\s*'([A-Za-z0-9_-]*)'\\s*)?\\);$/", (string) ( $argv[2] ?? '' ), $m ) && function_exists( $m[1] ) ) isset( $m[2] ) ? $m[1]( $m[2] ) : $m[1]();
+	if ( preg_match( "/^(cbm_(?:menu_work|vt_run|an_run|class_[a-z]+|grp_[a-z]+|rec_[a-z]+))\\((?:\\s*'([A-Za-z0-9_-]*)'\\s*)?\\);$/", (string) ( $argv[2] ?? '' ), $m ) && function_exists( $m[1] ) ) isset( $m[2] ) ? $m[1]( $m[2] ) : $m[1]();
 	exit;
 }
 if ( 'password' === $cmd ) {

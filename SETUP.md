@@ -9,7 +9,7 @@ You can do this yourself, or give this page to Claude Code on your server and sa
    - *Your Chabad House*: the name, the phone that rings and the ZIP code for candle lighting. Without a ZIP code the phone is quiet from 2 PM on Friday until midnight after Shabbat.
    - *Twilio*: the Account SID, the Auth Token and your number. The token is used once and not saved.
    - *Point your number here*: from then on calls and texts come to Chabad Line. You can go back with one button.
-   - *Phone menu*: what each key does.
+   - *Phone menu*: what each key does, to begin with. After that, change everything in the **Menu** tab of the app.
    - *Email*: where voicemails and the weekly email come from.
 5. **Background jobs.** Have the server run the line that Setup shows every minute. Voicemail as text, moving recordings off Twilio and group texts depend on it.
 6. **Install the app** on your phone: open the address, sign in, and choose Install in Settings.
@@ -22,12 +22,15 @@ In Setup, *The same sign-in as your other apps*, give the folder of that WordPre
 
 It can be on another website. Turn on the AuthX extension there, let it accept an API key, and give your own contact an API key. Put the address and the key in Setup.
 
-## Voicemail as text and call notes
+## Voicemail as text, call notes and the menu’s voice
 
     bash programs/setup.sh            # voicemail as text
     bash programs/setup.sh notes      # call notes too
+    bash programs/setup.sh voice      # a natural voice for the phone menu
 
-Run it as the user the website runs as. If you set `CBL_DATA` in `config.php`, add that folder at the end.
+Without the voice, Twilio’s voice says what you type in the Menu tab. With voicemail as text installed, one recording of a whole greeting can also be cut into its parts for you.
+
+It needs Python 3.10 or newer with `venv` (on Ubuntu and Debian: `sudo apt install python3-venv`). Run it as the user the website runs as. If you set `CBL_DATA` in `config.php`, add that folder at the end.
 
 ## Texting in the United States
 
@@ -39,4 +42,4 @@ Phone companies only deliver texts from a registered number. Register it in the 
 - Behind Cloudflare, add `define( 'CBL_CLOUDFLARE', true );` to `config.php`, so that wrong passwords are counted for each visitor.
 - Recording a call: in some states everyone on the call has to agree.
 - Made `config.php` by hand? Open the address: it asks for the key in that file and then who signs in first.
-- To update: replace everything except `config.php` and `data/`.
+- To update: replace everything except `config.php` and `data/`. Coming from 1.1, your phone menu from Setup moves into the Menu tab. If you gave Setup a recording of your own, it keeps playing until you switch on the menu at the bottom of the Menu tab. To cut recordings into parts, run `bash programs/setup.sh` once more.

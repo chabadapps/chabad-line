@@ -62,6 +62,7 @@ if ( ! function_exists( 'wp_read_audio_metadata' ) ) { function wp_read_audio_me
 
 /* ---------- which page ---------- */
 function cbl_serve( $p ) {
+	if ( 0 === strpos( $p, '/snd/' ) ) cbl_snd_send( $p );
 	nocache_headers(); header( 'Cache-Control: no-store, no-cache, must-revalidate, max-age=0, private' ); header( 'X-Robots-Tag: noindex, nofollow' ); header( 'X-Frame-Options: DENY' ); header( 'Referrer-Policy: same-origin' );
 	if ( '/sw.js' === $p ) cbs_sw(); if ( '/manifest.webmanifest' === $p ) cbs_manifest(); if ( '/' === $p ) cbs_page();
 }
