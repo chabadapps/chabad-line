@@ -53,3 +53,40 @@ Phone companies only deliver texts from a registered number. Register it in the 
 - Recording a call: in some states everyone on the call has to agree.
 - Made `config.php` by hand? Open the address: it asks for the key in that file and then who signs in first.
 - To update: replace everything except `config.php` and `data/`. Your settings, messages and menu stay. Coming from 1.1, your phone menu from Setup moves into the Menu tab. If you gave Setup a recording of your own, it keeps playing until you switch on the menu at the bottom of the Menu tab. To cut recordings into parts, run `bash programs/setup.sh` once more.
+
+## Tips for Claude (or another AI)
+
+Learned while building this app. Read the steps above first.
+
+**How to work**
+
+- **Ask first:** which number people call today and who owns it, who should answer, what the menu should say, and whether they use CiviCRM or Stripe. Only set up what they use.
+- **Go one step at a time, in plain words.** This is a phone people depend on, so say before each step whether calls are affected.
+- **Write down how the number is set up in Twilio before you connect it**, with a screenshot, so you can put it back by hand if needed.
+- **Keep a CHANGES.md outside the app's folder** with every file you changed and why: an update replaces them.
+- **Let the person type the Auth Token and the Stripe key into Setup themself.** Don't ask for them in the chat, and don't put them in notes or files.
+
+**Testing without bothering anyone**
+
+- **Start with a spare number, not the main one.** Forward or move the main number only after a few days of normal calls.
+- **Use "Try it" in the Menu tab first.** It plays the menu without a call, and you can choose a regular day, Shabbat, Yom Tov or closed hours, so you don't have to wait for Friday.
+- **Then make one real call from a phone that is not in the ring list.** Calling from the phone that should ring tells you nothing.
+- **Test texts only with your own phones.** A text can't be taken back, and each one costs money.
+- **A Twilio trial account only reaches numbers you verified there.** If nobody else can be called or texted, look at that before looking for a fault.
+
+**Things that get in the way**
+
+- **Start the texting registration early.** Approval can take days or weeks, and until then calls and voicemail work but texts in the US may not arrive.
+- **Keep "Press 1 to take the call" on when a cell phone rings.** Otherwise the cell phone's own voicemail can pick up, and the caller's message ends up there.
+- **Behind a proxy, the website's own address has to reach PHP unchanged.** Twilio signs the full address, so a changed host name makes real calls look false. The server's error log then says "without the right Twilio signature".
+- **Check the background job after a day** with `php cron.php status`. If it stopped, calls still work, so nobody notices that voicemail text and later texts don't.
+
+**Shabbat and Yom Tov**
+
+- **Enter the ZIP code and compare the times shown with a calendar you trust.** Candle lighting comes from Chabad.org by US ZIP code. Without one, quiet begins at 2 PM.
+- **Outside the US, or in Israel, check this first.** There is no ZIP code there, and the Yom Tov days follow the calendar outside Israel.
+- **Keep the quiet check in anything you add** (`cb_ivr_quiet()`), so nothing rings, texts or charges a card on those days.
+
+**Changing the app**
+
+- **Change the menu in the Menu tab, not in the code.** It keeps earlier versions you can go back to, and an update doesn't touch it.

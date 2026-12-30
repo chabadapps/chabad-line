@@ -51,6 +51,8 @@ This version is new. At Chabad of Buffalo the same app runs as part of our websi
 
 Questions: apps@chabadbuffalo.com
 
+**Using Claude or another AI?** Give it the folder and ask it to read [SETUP.md](SETUP.md) first. At the end are tips for the AI, from what we learned while making this app.
+
 ## License
 
 GPL v2 or later. `line/twilio-voice-2.19.2.min.js` is Twilio's and `sa/PHPMailer` is PHPMailer's (LGPL 2.1), each under its own license. The optional voice program downloads [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) (Apache 2.0 and MIT) when you install it.
