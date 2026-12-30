@@ -4,7 +4,7 @@ The calls, texts and voicemail of your Chabad institution's phone number in one 
 
 ![A conversation with a call recording and call notes](docs/messages.jpg)
 
-See it with made-up people: https://www.chabadbuffalo.com/apps/line/
+See it with made-up people: https://www.chabadapps.com/line/
 
 ## What it does
 
@@ -47,7 +47,7 @@ See it with made-up people: https://www.chabadbuffalo.com/apps/line/
 
 Download `chabad-line.zip` from [Releases](../../releases/latest) and follow [SETUP.md](SETUP.md).
 
-This version is new. At Chabad of Buffalo the same app runs as part of our website; this version that stands on its own was tested with made-up calls, texts and donations, so try it with a new number before you move your main one. Setup has a button to go back.
+This version is new. The same app already runs as part of a Chabad House's website; this version that stands on its own was tested with made-up calls, texts and donations, so try it with a new number before you move your main one. Setup has a button to go back.
 
 Questions: apps@chabadbuffalo.com
 
