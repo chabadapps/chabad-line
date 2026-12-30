@@ -197,7 +197,8 @@
 		if (a === 'cmdel') T.api('sms/comment', { method: 'POST', body: fd({ del: bt.dataset.id }) }).then(function () { thread(open, true); }).catch(err);
 		if (a === 'nt') noteDlg(bt.dataset.p || open);
 		if (a === 'rm') timeDlg('call', bt.dataset.p || open);
-		if (a === 'resume') pause(0);
+		if (a === 'resume') { if (bt.dataset.id) resume1(bt.dataset.id); else pause(0); }
+		if (a === 'pauses') mnGo('pause');
 		if (a === 'lastn') { var ln1 = lastCall(); store('cbs-last', null); ask(); if (ln1) noteDlg(ln1.p); }
 		if (a === 'lastx') { store('cbs-last', null); ask(); }
 		if (a === 'rec') recAsk(!(lv && lv.rec)).catch(err);
@@ -460,7 +461,7 @@
 		var bt0 = C.boot; C.boot = null; // the first list came with the page: no waiting
 		return (bt0 ? Promise.resolve(bt0) : T.api('sms')).then(function (d) {
 			var old = unread; items = d.items; ready = d.ready; C.vm = d.vm || 0; badge(d.unread); drawList(); if (tab === 'recents' || tab === 'vm') loadCalls();
-			ln.pause = d.pause; lv = d.live || null; recBar(); ask(); if (open && !page(open)) thread(open, true); if (open === 'minyan') minyan(true);
+			ln.pause = d.pause; ln.pauses = d.pauses || []; lv = d.live || null; recBar(); ask(); if (open && !page(open)) thread(open, true); if (open === 'minyan') minyan(true);
 			return old;
 		}).catch(function (x) { if (!quiet) { $('.sms-list').innerHTML = '<p class="sms-none">Messages could not load: ' + T.esc(x.message) + '</p>'; } });
 	}
@@ -966,8 +967,8 @@
 	}
 	function pushOff() { return sub().then(function (s) { return s && s.unsubscribe(); }).then(function () { return T.api('push/unsubscribe', { method: 'POST', body: fd({ id: store('cbs-push') || '' }) }); }).then(function () { store('cbs-push', null); }); }
 	function ask() { // inside the installed app: offer notifications until they are on
-		var a0 = $('.sms-ask'), lc = +ln.notes ? lastCall() : null, bn = paused() ? '<p>Calls are paused until ' + till(ln.pause) + '.</p><button type="button" data-a="resume">Resume calls</button>' : lc ? '<p>Add a note about your call with ' + T.esc(label(known(lc.p))) + '?</p><button type="button" data-a="lastn">Add note</button><button type="button" data-a="lastx">No</button>' : '';
-		a0.classList.toggle('all', !!bn); if (bn) { if (a0.dataset.h !== bn) { a0.dataset.h = bn; a0.innerHTML = bn; } a0.hidden = false; return; } if (a0.dataset.h) { a0.dataset.h = ''; a0.innerHTML = ''; }
+		var a0 = $('.sms-ask'), lc = +ln.notes ? lastCall() : null, bn = paused() ? pauseBar() : lc ? '<p>Add a note about your call with ' + T.esc(label(known(lc.p))) + '?</p><button type="button" data-a="lastn">Add note</button><button type="button" data-a="lastx">No</button>' : pauseBar();
+		a0.classList.toggle('all', !!bn); a0.classList.toggle('pz', bn.indexOf('sms-pz') > 0); if (bn) { if (a0.dataset.h !== bn) { a0.dataset.h = bn; a0.innerHTML = bn; } a0.hidden = false; return; } if (a0.dataset.h) { a0.dataset.h = ''; a0.innerHTML = ''; }
 		var a = $('.sms-ask'), show = installed() && pushOk() && Notification.permission === 'default' && Date.now() - (+store('cbs-ask') || 0) > 7 * 864e5;
 		if (!show && !C.book && phone() && Date.now() - (+store('cbs-book') || 0) > 30 * 864e5) { a.hidden = false; a.innerHTML = '<p>Show names from your phone’s contacts?</p><button type="button" data-a="book">Add contacts</button><button type="button" data-a="nobook">Not now</button>'; return; }
 		a.hidden = !show; if (show) a.innerHTML = '<p>Get a notification when someone texts Chabad?</p><button type="button" data-a="ask">Turn on</button><button type="button" data-a="later">Not now</button>';
@@ -998,6 +999,13 @@
 	}
 	/* pause, notes, reminders, texts for later */
 	function till(ts) { var d = new Date(ts * 1000); return (d.toDateString() === new Date().toDateString() ? '' : d.toLocaleDateString([], { weekday: 'long' }) + ', ') + hm(d); }
+	function pauseBar() { // on every tab while something is paused: what, until when, and a way to end it
+		var l = (ln.pauses || []).filter(function (x) { return x.on && x.ref && x.to * 1000 > Date.now(); }), all = paused(); if (!all && !l.length) return '';
+		var t = all ? 'Calls are paused' : l.length === 1 ? T.esc(l[0].name) + ' is paused' : l.length + ' numbers are paused', s = all || l.length === 1 ? 'Until ' + till(all ? ln.pause : l[0].to) : l.map(function (x) { return T.esc(x.name) + ' until ' + till(x.to); }).join(', ');
+		var in1 = '<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg></i><span dir="auto"><b>' + t + '</b><small>' + s + '</small></span>';
+		return C.staff ? '<div class="sms-pz">' + in1 + '</div>' : '<button type="button" class="sms-pz" data-a="pauses">' + in1 + '</button>' + (all || l.length === 1 ? '<button type="button" class="sms-rs" data-a="resume"' + (all ? '' : ' data-id="' + l[0].id + '"') + '>Resume</button>' : '');
+	}
+	function resume1(id) { return T.api('sms/pause', { method: 'POST', body: fd({ 'do': 'resume', id: id }) }).then(function (d) { ln = d; ask(); if (open === 'settings') settings(); if (MN) MN.load(true); T.toast('Calls ring again.'); }).catch(err); }
 	function paused() { return ln.pause * 1000 > Date.now(); }
 	function when(at) { var d = new Date(at), n = new Date(), day = function (x) { return new Date(x.getFullYear(), x.getMonth(), x.getDate()); }, k = Math.round((day(d) - day(n)) / 864e5), t1 = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); return (d < n ? 'soon' : k === 0 ? 'today at ' + t1 : k === 1 ? 'tomorrow at ' + t1 : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + ' at ' + t1); }
 	function pause(f) { return T.api('sms/pause', { method: 'POST', body: fd({ 'for': f }) }).then(function (d) { ln = d; ask(); if (open === 'settings') settings(); if (MN) MN.load(true); T.toast(paused() ? 'Calls paused until ' + till(ln.pause) + '.' : 'Calls ring again.'); }).catch(err); }

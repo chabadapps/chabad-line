@@ -455,12 +455,20 @@ body:has(.sms-live) .sms-toast { top: calc(12px + env(safe-area-inset-top)) !imp
 @media (min-width: 783px) and (prefers-color-scheme: dark) { .wd2 .ev.out:not(:has(p)) > i, .wd2 .ev.inc > i { color: #4cc983; } .wd2 .ev.miss > i { color: #ff8a80; } .wd2 .ev.vm > i, .wd2 .ev.in > i { color: #7fb4f8; } }
 @media (min-width: 1500px) { #cbs { grid-template-columns: 412px 1fr; } }
 /* the menorah in front of the name, plain, as in the logo of the history site */
-.cbs .sms-top .sms-lgo { display: inline-block; flex: 0 0 auto; width: auto; height: 1.35em; aspect-ratio: 393.8 / 263.4; margin: 0 .42em 0 0; vertical-align: middle; position: relative; top: -.16em; fill: #871a39; }
-.cbs .sms-top .sms-big .sms-lgo { height: 1.3em; margin-right: .36em; }
-@media (min-width: 783px) { .cbs .sms-top .sms-lgo { height: 32px; margin-right: 12px; top: -3px; } .sms-top h1 { padding-left: 0; } }
+.cbs .sms-top .sms-lgo { display: inline-block; flex: 0 0 auto; width: auto; height: 1.12em; aspect-ratio: 393.8 / 263.4; margin: 0 .4em 0 0; vertical-align: middle; position: relative; top: -.26em; fill: #871a39; }
+.cbs .sms-top .sms-big .sms-lgo { height: 1.08em; margin-right: .34em; }
+@media (min-width: 783px) { .cbs .sms-top .sms-lgo { height: 26px; margin-right: 11px; top: -5px; } .sms-top h1 { padding-left: 0; } }
 @media (prefers-color-scheme: dark) { .cbs .sms-top .sms-lgo { fill: var(--brand); } }
+.cbs .sms-top h1:has(.sms-lgo), .cbs .sms-big b:has(.sms-lgo) { position: relative; top: 2px; }
 /* pause, several phones */
 .mn-now + .mn-card { margin-top: 12px; }
 .cbs .mn-seg.three { grid-template-columns: repeat(3, 1fr); margin: 14px 0 12px; } .cbs .sms-mn .mn-seg button { min-height: 44px; padding: 0; justify-content: center; border-radius: 22px; color: var(--mut); font-size: 15px; } .cbs .sms-mn .mn-seg [aria-selected=true] { background: var(--mnc, var(--panel)); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+.cbs .sms-ask.pz { flex-wrap: nowrap; align-items: center; padding: 6px 10px 6px 6px; border-radius: 22px; background: #fdf4dd; } .cbs .sms-ask .sms-pz { flex: 1 1 auto; min-width: 0; height: auto; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 4px 6px; border-radius: 18px; background: none; color: var(--ink); text-align: left; font-weight: 400; }
+.sms-pz i { flex: 0 0 auto; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #f7dfa3; color: #7a550c; } .cbs .sms-pz svg { width: 22px; height: 22px; fill: currentColor; } .sms-pz span { min-width: 0; } .sms-pz b, .sms-pz small { display: block; line-height: 1.35; } .sms-pz b { font-size: 15px; font-weight: 600; } .sms-pz small { font-size: 13px; color: var(--mut); } .cbs .sms-ask .sms-rs { flex: 0 0 auto; background: #fff; color: #7a550c; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .cbs .sms-ask.pz { background: #2e2713; } .sms-pz i { background: #4a3b17; color: #f2d58c; } .cbs .sms-ask .sms-rs { background: #4a3b17; color: #f2d58c; } }
+.cbs .mn-seg.two { grid-template-columns: 1fr 1fr; margin: 0 0 12px; } .cbs .mn-ask { margin: 2px 0 10px; }
+.cbs .mn-who .sms-op, .cbs .sms-op.mn-wh { gap: 14px; min-height: 68px; justify-content: flex-start; } .cbs .mn-who .sms-op > span:nth-child(2), .cbs .mn-wh > span { flex: 1 1 auto; min-width: 0; } .mn-who .mn-n, .mn-wh .mn-n, .mn-wh .mn-i { width: 40px; height: 40px; font-size: 19px; } .mn-who .mn-n.ast, .mn-wh .mn-n.ast { padding-top: 11px; font-size: 30px; } .cbs .mn-wh .mn-i svg { width: 20px; height: 20px; }
+.cbs .mn-chg { flex: 0 0 auto; color: var(--blue); font-size: 15px; font-weight: 600; }
 .mn-ch4 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 14px; } .cbs .mn-ch4 button { min-height: 56px; padding: 0 12px; justify-content: center; text-align: center; border-radius: 28px; background: var(--mnb); color: var(--mnt); font-size: 16px; font-weight: 500; } .cbs .mn-ch4 button:active { filter: brightness(.95); }
 .cbs .sms-dlg .sms-op input[type=checkbox][name=ph] { flex: 0 0 auto; }
+.cbs .sms-side[data-tab=menu] .sms-ask.pz:not([hidden]) { display: none !important; } /* the Menu tab says it in its own row */
