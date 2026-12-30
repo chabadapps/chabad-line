@@ -454,10 +454,11 @@ body:has(.sms-live) .sms-toast { top: calc(12px + env(safe-area-inset-top)) !imp
 }
 @media (min-width: 783px) and (prefers-color-scheme: dark) { .wd2 .ev.out:not(:has(p)) > i, .wd2 .ev.inc > i { color: #4cc983; } .wd2 .ev.miss > i { color: #ff8a80; } .wd2 .ev.vm > i, .wd2 .ev.in > i { color: #7fb4f8; } }
 @media (min-width: 1500px) { #cbs { grid-template-columns: 412px 1fr; } }
-/* the logo in front of the name */
-.cbs .sms-top .sms-lgo { display: inline-block; flex: 0 0 auto; width: 1.7em; height: 1.7em; margin: 0 .5em 0 0; border-radius: 50%; object-fit: cover; vertical-align: middle; box-shadow: 0 0 0 1px rgba(60,64,67,.16); }
-.cbs .sms-top .sms-big .sms-lgo { width: 1.35em; height: 1.35em; margin: 0 .4em 0 0; position: relative; top: -.06em; }
-@media (min-width: 783px) { .cbs .sms-top .sms-lgo { width: 38px; height: 38px; margin: 0 14px 0 0; } .sms-top h1 { padding-left: 0; } }
+/* the menorah in front of the name, plain, as in the logo of the history site */
+.cbs .sms-top .sms-lgo { display: inline-block; flex: 0 0 auto; width: auto; height: 1.35em; aspect-ratio: 393.8 / 263.4; margin: 0 .42em 0 0; vertical-align: middle; position: relative; top: -.16em; fill: #871a39; }
+.cbs .sms-top .sms-big .sms-lgo { height: 1.3em; margin-right: .36em; }
+@media (min-width: 783px) { .cbs .sms-top .sms-lgo { height: 32px; margin-right: 12px; top: -3px; } .sms-top h1 { padding-left: 0; } }
+@media (prefers-color-scheme: dark) { .cbs .sms-top .sms-lgo { fill: var(--brand); } }
 /* pause, several phones */
 .mn-now + .mn-card { margin-top: 12px; }
 .cbs .mn-seg.three { grid-template-columns: repeat(3, 1fr); margin: 14px 0 12px; } .cbs .sms-mn .mn-seg button { min-height: 44px; padding: 0; justify-content: center; border-radius: 22px; color: var(--mut); font-size: 15px; } .cbs .sms-mn .mn-seg [aria-selected=true] { background: var(--mnc, var(--panel)); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.14); }
