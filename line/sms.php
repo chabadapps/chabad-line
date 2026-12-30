@@ -174,7 +174,7 @@ function cbm_sms_r_list( WP_REST_Request $req ) {
 	$rows = $wpdb->get_results( "SELECT s.*, x.un FROM $t s JOIN (SELECT MAX(id) id, SUM(dir = 'in' AND is_read = 0) un FROM $t WHERE dir IN ('in', 'out') GROUP BY peer) x ON x.id = s.id ORDER BY s.created_at DESC, s.id DESC LIMIT 300", ARRAY_A );
 	$n = cbm_sms_names( array_column( $rows, 'peer' ) ); $g = cbm_sms_guesses(); $k = cbm_sms_marks(); $o = array();
 	foreach ( $rows as $x ) if ( ! cbm_line_blocked( $x['peer'] ) ) $o[] = array( 'peer' => $x['peer'], 'name' => $n[ $x['peer'] ] ?? '', 'maybe' => $g[ $x['peer'] ]['n'] ?? '', 'num' => cbm_sms_pretty( $x['peer'] ), 'unread' => (int) $x['un'], 'pin' => ! empty( $k[ $x['peer'] ]['pin'] ), 'arch' => ! empty( $k[ $x['peer'] ]['arch'] ), 'last' => cbm_sms_row( $x ) );
-	return array( 'items' => $o, 'unread' => cbm_sms_unread(), 'vm' => cbm_ph_new(), 'ready' => cbm_sms_ready(), 'pause' => (int) cbm_line()['pause'], 'live' => cbm_rec_live_app() );
+	return array( 'items' => $o, 'unread' => cbm_sms_unread(), 'vm' => cbm_ph_new(), 'ready' => cbm_sms_ready(), 'pause' => cbm_pause_until(), 'live' => cbm_rec_live_app() );
 }
 function cbm_sms_r_thread( WP_REST_Request $req ) {
 	global $wpdb; $p = (string) $req['peer']; $t = cbm_sms_table();

@@ -8,7 +8,7 @@
 if ( ! defined( 'ABSPATH' ) ) exit;
 
 function cbm_line_bad( $m, $s = 400 ) { return new WP_Error( 'cbm', $m, array( 'status' => $s ) ); }
-function cbm_line_paused() { return (int) cbm_line()['pause'] > time(); }
+function cbm_line_paused() { return cbm_pause_until() > time(); }
 function cbm_line_hm( $ts ) { return wp_date( 'g:i A', $ts, new DateTimeZone( cbl( 'tz' ) ) ); }
 /** Sends one text from our number and keeps it in the conversation. */
 function cbm_line_post( $to, $body ) {
@@ -181,11 +181,54 @@ function cbm_line_r_minyan( WP_REST_Request $req ) {
 	$ok = 0; foreach ( $to as $p ) if ( ! is_wp_error( cbm_line_post( $p, cbm_line_text( $b ) ) ) ) $ok++; delete_transient( 'cbm_minyan_go' ); return array( 'sent' => $ok, 'of' => count( $to ) ) + cbm_line_minyan();
 }
 
-/* ---------- pause ---------- */
+/* ---------- pause ----------
+ * Option cbm_pauses: {id, ref, from, to} once (seconds) or {id, ref, days, f, t, skip} every week. ref = '' for every call, or one number of the phone menu ("main.k4").
+ * While paused the caller hears it ring as always and then the answering machine; no phone rings (menu.php, cbm_menu_ring). */
+function cbm_pauses() { return array_values( array_filter( (array) get_option( 'cbm_pauses', array() ), 'is_array' ) ); }
+/** The time around $n: when it began and when it ends (or the next one, if none is going on); null = over. */
+function cbm_pause_span( $x, DateTimeImmutable $n ) {
+	$ts = $n->getTimestamp(); if ( '' === (string) ( $x['days'] ?? '' ) ) return $x['to'] > $ts ? array( (int) $x['from'], (int) $x['to'] ) : null;
+	for ( $k = -1; $k < 9; $k++ ) {
+		$d = $n->setTime( 12, 0 )->modify( "$k day" ); if ( false === strpos( $x['days'], $d->format( 'w' ) ) ) continue; list( $h, $m ) = explode( ':', $x['f'] ); list( $h2, $m2 ) = explode( ':', $x['t'] );
+		$a = $d->setTime( (int) $h, (int) $m )->getTimestamp(); $b = ( $x['t'] > $x['f'] ? $d : $d->modify( '+1 day' ) )->setTime( (int) $h2, (int) $m2 )->getTimestamp();
+		if ( $b > $ts && $b > (int) ( $x['skip'] ?? 0 ) ) return array( $a, $b );
+	}
+	return null;
+}
+/** Until when these calls are paused now; 0 = not paused. */
+function cbm_pause_until( $ref = '', ?DateTimeImmutable $n = null ) {
+	$n = $n ?: cbm_line_now(); $ts = $n->getTimestamp(); $e = '' === $ref && (int) cbm_line()['pause'] > $ts ? (int) cbm_line()['pause'] : 0;
+	foreach ( cbm_pauses() as $x ) if ( $ref === (string) ( $x['ref'] ?? '' ) && ( $s = cbm_pause_span( $x, $n ) ) && $s[0] <= $ts ) $e = max( $e, $s[1] ); return $e;
+}
+function cbm_pause_list() { // for the app: what is paused now, then what comes
+	$n = cbm_line_now(); $M = cbm_menu(); $o = array(); $l = cbm_pauses(); if ( (int) cbm_line()['pause'] > $n->getTimestamp() ) $l[] = array( 'id' => 'now', 'ref' => '', 'from' => 0, 'to' => (int) cbm_line()['pause'] );
+	foreach ( $l as $x ) { $s = cbm_pause_span( $x, $n ); $i = '' === $x['ref'] ? null : cbm_menu_item( $M, $x['ref'] ); if ( ! $s || ( '' !== $x['ref'] && ! $i ) ) continue; $o[] = array( 'id' => $x['id'], 'ref' => $x['ref'], 'name' => $i ? $i['name'] : '', 'on' => $s[0] <= $n->getTimestamp(), 'from' => $s[0], 'to' => $s[1], 'days' => (string) ( $x['days'] ?? '' ), 'f' => (string) ( $x['f'] ?? '' ), 't' => (string) ( $x['t'] ?? '' ) ); }
+	usort( $o, function ( $a, $b ) { return $a['from'] <=> $b['from']; } ); return $o;
+}
+function cbm_pause_new( $v ) { // checked; gives back the entry or throws
+	$n = cbm_line_now(); $ref = (string) ( $v['ref'] ?? '' ); if ( '' !== $ref && ! cbm_menu_item( cbm_menu(), $ref ) ) throw new Exception( 'This number is no longer in the menu.' ); $x = array( 'id' => bin2hex( random_bytes( 4 ) ), 'ref' => $ref ); $for = (string) ( $v['for'] ?? '' );
+	if ( '' !== $for ) { $x['from'] = $n->getTimestamp(); if ( 'morning' === $for ) $x['to'] = $n->modify( (int) $n->format( 'G' ) < 5 ? 'today' : 'tomorrow' )->setTime( 8, 0 )->getTimestamp(); elseif ( in_array( (int) $for, array( 30, 60, 120, 240 ), true ) ) $x['to'] = $x['from'] + 60 * (int) $for; else throw new Exception( 'Choose how long.' ); return $x; }
+	if ( isset( $v['days'] ) ) { if ( ! preg_match( '/^0?1?2?3?4?5?6?$/', (string) $v['days'] ) || '' === (string) $v['days'] ) throw new Exception( 'Choose at least one day.' ); foreach ( array( 'f', 't' ) as $k ) if ( ! preg_match( '/^([01]\d|2[0-3]):[0-5]\d$/', (string) ( $v[ $k ] ?? '' ) ) ) throw new Exception( 'Please choose both times.' ); if ( $v['f'] === $v['t'] ) throw new Exception( 'It begins and ends at the same time.' ); return $x + array( 'days' => (string) $v['days'], 'f' => $v['f'], 't' => $v['t'] ); }
+	foreach ( array( 'from', 'to' ) as $k ) { $s = (string) ( $v[ $k ] ?? '' ); if ( 'from' === $k && '' === $s ) { $x['from'] = $n->getTimestamp(); continue; } $d = preg_match( '/^\d{4}-\d\d-\d\dT\d\d:\d\d$/', $s ) ? date_create_immutable( $s, $n->getTimezone() ) : null; if ( ! $d ) throw new Exception( 'Please choose when it ends.' ); $x[ $k ] = $d->getTimestamp(); }
+	if ( $x['to'] <= $x['from'] ) throw new Exception( 'It ends before it begins. Please check the times.' ); if ( $x['to'] <= $n->getTimestamp() ) throw new Exception( 'This time is already over.' ); if ( $x['to'] > $n->getTimestamp() + 366 * DAY_IN_SECONDS ) throw new Exception( 'At most a year ahead.' ); return $x;
+}
 function cbm_line_r_pause( WP_REST_Request $req ) {
-	$m = (string) $req['for']; $now = cbm_line_now(); $o = (array) get_option( 'cbm_line', array() );
-	$ts = 'morning' === $m ? $now->modify( (int) $now->format( 'G' ) < 5 ? 'today' : 'tomorrow' )->setTime( 8, 0 )->getTimestamp() : ( in_array( (int) $m, array( 30, 60, 120, 240 ), true ) ? time() + 60 * (int) $m : 0 );
-	$o['pause'] = $ts; update_option( 'cbm_line', $o, true ); return cbm_line_state();
+	$do = (string) $req['do']; $id = (string) $req['id']; $n = cbm_line_now(); $zero = function () { $o = (array) get_option( 'cbm_line', array() ); if ( ! empty( $o['pause'] ) ) { $o['pause'] = 0; update_option( 'cbm_line', $o, true ); } };
+	try {
+		$new = null; if ( 'add' === $do ) $new = cbm_pause_new( (array) json_decode( (string) $req['v'], true ) ); elseif ( '' === $do && ! in_array( (string) $req['for'], array( '', '0' ), true ) ) $new = cbm_pause_new( array( 'for' => (string) $req['for'] ) );
+		$stop = function ( $x ) use ( $n ) { $s = cbm_pause_span( $x, $n ); if ( ! $s || $s[0] > $n->getTimestamp() ) return $x; if ( '' === (string) ( $x['days'] ?? '' ) ) return null; $x['skip'] = $s[1]; return $x; }; // calls ring again; a weekly pause comes back the next time
+		cbm_class_do( 'cbm_pauses', function ( $l ) use ( $do, $id, $new, $n, $stop ) {
+			$l = array_values( array_filter( $l, function ( $x ) use ( $n ) { return is_array( $x ) && cbm_pause_span( $x, $n ); } ) );
+			if ( $new ) { // a pause that starts now takes the place of the one going on for the same calls
+				if ( ! isset( $new['days'] ) && $new['from'] <= $n->getTimestamp() ) $l = array_values( array_filter( $l, function ( $x ) use ( $new, $n ) { return $x['ref'] !== $new['ref'] || isset( $x['days'] ) || $x['from'] > $n->getTimestamp(); } ) );
+				if ( count( $l ) >= 30 ) throw new Exception( 'There are 30 pauses, the limit. Delete one first.' ); $l[] = $new; return $l;
+			}
+			if ( 'del' === $do ) return array_values( array_filter( $l, function ( $x ) use ( $id ) { return $x['id'] !== $id; } ) );
+			return array_values( array_filter( array_map( function ( $x ) use ( $do, $id, $stop ) { return ( 'resume' === $do ? $x['id'] === $id : '' === $x['ref'] ) ? $stop( $x ) : $x; }, $l ) ) );
+		} );
+		if ( $new ? '' === $new['ref'] && ! isset( $new['days'] ) && $new['from'] <= $n->getTimestamp() : ( '' === $do || 'now' === $id ) ) $zero();
+	} catch ( Exception $e ) { return cbm_line_bad( $e->getMessage() ); }
+	return cbm_line_state();
 }
 /** Waiting reminders and texts, for Settings. */
 function cbm_line_waiting() {

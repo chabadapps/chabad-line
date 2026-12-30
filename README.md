@@ -9,8 +9,9 @@ See it with made-up people: https://www.chabadbuffalo.com/apps/line/
 ## What it does
 
 - **Texts** with pictures, search, pinned people, texts for later and "after Shabbat", and automatic answers to common questions.
-- **Calls** from your Chabad number, over the internet or by regular phone. Recording, pause, phone hours and blocking.
-- **A phone menu you control from the app**, in its own tab. Turn any number on or off, change one sentence by typing or recording it, open smaller menus, and ring different phones. Announcements start and stop by themselves, candle lighting times fill in by themselves, and you can try it all without calling.
+- **Calls** from your Chabad number, over the internet or by regular phone. Recording, phone hours and blocking.
+- **A phone menu you control from the app**, in its own tab. Turn any number on or off, change one sentence by typing or recording it, open smaller menus, and ring one phone or several at once: whoever takes the call first gets it. Announcements start and stop by themselves, candle lighting times fill in by themselves, and you can try it all without calling.
+- **Pause calls**: every call or only one number of the menu, now, on a date or every week. The caller hears it ring as always and then your answering machine, and no phone rings on your side.
 - **Voicemail as text** and **call notes** with a to-do list, both made on your own server.
 - **A class line**: people call and press # for a live or a recorded class.
 - **Group texts**, **call lists** and a **minyan call**.

@@ -59,7 +59,8 @@ function cb_ivr_ring( $topic, $p ) {
 	$tail = function ( $n ) { return substr( preg_replace( '/\D/', '', (string) $n ), -10 ); };
 	if ( ! $ring || ( ! empty( $p['ForwardedFrom'] ) && $tail( $p['ForwardedFrom'] ) === $tail( $ring ) ) ) return cb_ivr_go( 'message', array( 't' => $topic ) ); // forwarded from the phone we would ring: it would loop
 	if ( apply_filters( 'cb_ivr_quiet_now', cb_ivr_quiet() ) ) return cb_ivr_go( 'message', array( 't' => $topic, 'why' => 'quiet' ) );
-	if ( $c = apply_filters( 'cb_ivr_closed', false, $topic ) ) return cb_ivr_go( 'message', array( 't' => $topic, 'why' => 'paused' === $c ? 'paused' : 'closed' ) ); // office hours, set in Chabad Line (line/line.php)
+	if ( ( $c = apply_filters( 'cb_ivr_closed', false, $topic ) ) && 'paused' === $c && $r = apply_filters( 'cb_ivr_paused', null ) ) return cb_ivr_say( 'One moment please.' ) . $r . cb_ivr_go( 'message', array( 't' => $topic, 'why' => 'missed' ) ); // paused: it rings for the caller only
+	if ( $c ) return cb_ivr_go( 'message', array( 't' => $topic, 'why' => 'paused' === $c ? 'paused' : 'closed' ) ); // office hours, set in Chabad Line (line/line.php)
 	$id = $line; // the phone rings from the Chabad number; Chabad Line tells who is calling (before: the caller's own number)
 	do_action( 'cb_ivr_ringing', $from, $topic );
 	return cb_ivr_say( (string) apply_filters( 'cb_ivr_ring_say', 'One moment please.' ) ) . '<Dial timeout="25" timeLimit="7200" callerId="' . cb_ivr_x( $id ) . '" action="' . cb_ivr_x( cb_ivr_url( 'after', array( 't' => $topic ) ) ) . '"><Number url="' . cb_ivr_x( cb_ivr_url( 'whisper', array( 't' => $topic ) ) ) . '">' . cb_ivr_x( $ring ) . '</Number></Dial>';

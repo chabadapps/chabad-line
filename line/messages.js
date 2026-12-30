@@ -26,6 +26,7 @@
 		copy: 'M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z',
 		card: 'M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zM8 7.5A2.25 2.25 0 1 1 8 12a2.25 2.25 0 0 1 0-4.5zM12.5 17h-9v-.75C3.5 14.75 6.5 14 8 14s4.5.75 4.5 2.25V17zM20 14h-5v-1.5h5V14zm0-3.5h-5V9h5v1.5z',
 		chat: 'M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z',
+		burger: 'M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z',
 		more: 'M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
 		back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
 		note: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
@@ -115,6 +116,10 @@
 		root.addEventListener('keydown', function (e) {
 			if (e.key === 'Escape' && sel) { sel = null; drawList(); return; }
 			if (e.key === 'Escape' && open) { back(); return; }
+			if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !phone() && !sel && e.target.closest('.sms-list')) { // up and down in a list; a held key only moves, so the server is not asked for each one
+				var rs = [].slice.call(root.querySelectorAll('.sms-list .sms-row, .sms-list .sms-rw')), n1 = rs[rs.indexOf(e.target.closest('.sms-row, .sms-rw')) + (e.key === 'ArrowDown' ? 1 : -1)]; if (!n1) return; e.preventDefault(); n1.focus({ preventScroll: true });
+				if (n1.dataset.w && !e.repeat) n1.click(); if (root.contains(document.activeElement)) document.activeElement.scrollIntoView({ block: 'nearest' }); return;
+			}
 			if (e.target.matches('.sms-in textarea') && e.key === 'Enter' && !e.shiftKey && !e.isComposing && !phone()) { e.preventDefault(); send(); }
 			if (e.target.matches('.sms-to input') && e.key === 'Enter') { e.preventDefault(); pick(e.target.value); }
 		});
@@ -162,7 +167,11 @@
 	function click(e) {
 		if (Date.now() - held < 500 && !e.target.closest('.sms-pop')) { return; } // the finger going up after a long press
 		var tb = e.target.closest('[data-tab]'); if (tb && tb.tagName === 'BUTTON') { setTab(tb.dataset.tab); return; }
-		var rr = e.target.closest('[data-r]'); if (rr) { // opens in place: the tapped row does not move, even when another one closes above it
+		var rr = e.target.closest('[data-r]'); if (rr && rr.dataset.w) { // a computer: it opens on the right
+			var p8 = rr.dataset.w, r8 = rr.dataset.r, own = tab === 'vm' || p8 === 'private', h8 = location.pathname + '#i/' + encodeURIComponent(p8); if (exp === r8 && (own ? !open : open === p8 && detail)) return; exp = r8; lastTab = '';
+			if (own) { vmStop(); if (open) { history.replaceState(null, '', location.pathname); route(); } else drawList(); } else if (open === p8 && detail) { drawList(); if (redraw) redraw(); } else { side1 = true; if (open) history.replaceState(null, '', h8); else history.pushState(null, '', h8); route(); }
+			var f8 = $('.sms-list [data-r="' + r8 + '"]'); if (f8) f8.focus({ preventScroll: true }); return; }
+		if (rr) { // opens in place: the tapped row does not move, even when another one closes above it
 			var was = rr.getBoundingClientRect().top, xl = scr(); exp = exp === rr.dataset.r ? null : rr.dataset.r; var tb0 = $('.sms-top').getBoundingClientRect().bottom; vmStop(); lastTab = ''; drawList(); if (roomy(tb0) || !exp) return;
 			var re = $('.sms-list [aria-expanded=true]'), xe = $('.sms-ex') || $('.sms-rc.op'); if (!re || !xe) return; xe.classList.add('grow'); var box0 = xe.classList.contains('op') ? xe : re, d0 = box0.getBoundingClientRect().top - was; if (d0 < -1) xl.scrollTop += d0;
 			var xb = xe.nextElementSibling && xe.nextElementSibling.classList.contains('sms-tl') ? xe.nextElementSibling : xe, end = phone() ? $('.sms-tabs').getBoundingClientRect().top - 8 : xl.getBoundingClientRect().bottom - 10, over = xb.getBoundingClientRect().bottom - end; if (over <= 0) return;
@@ -172,7 +181,7 @@
 		if (t) { go(t.dataset.peer); return; }
 		var a = e.target.closest('[data-a]'); if (!a) return; a = a.dataset.a;
 		var bt = e.target.closest('button');
-		if (a === 'menu') pop(bt, C.staff ? [['Settings', function () { came = !open; location.hash = 'settings'; }], ['Sign out', function () { location.href = C.signout; }]] : [arch ? null : ['Archived', function () { deepA = true; location.hash = 'archived'; }], ['Mark all as read', function () { mark('all', 'read'); }], ln.now === 'quiet' ? null : paused() ? ['Resume calls', function () { pause(0); }] : ['Pause calls', function () { pausePop(bt); }], +ln.minyan ? ['Minyan call', function () { came = !open; location.hash = 'minyan'; }] : null, +ln.lists ? ['Call lists', function () { came = !open; location.hash = 'lists'; }] : null, +ln.groups ? ['Group texts', function () { came = !open; location.hash = 'groups'; }] : null, +ln['class'] ? ['Class line', function () { came = !open; location.hash = 'class'; }] : null, ['Settings', function () { came = !open; location.hash = 'settings'; }], C.signout ? ['Sign out', function () { location.href = C.signout; }] : null]);
+		if (a === 'menu') pop(bt, C.staff ? [['Settings', function () { came = !open; location.hash = 'settings'; }], ['Sign out', function () { location.href = C.signout; }]] : [arch ? null : ['Archived', function () { deepA = true; location.hash = 'archived'; }], ['Mark all as read', function () { mark('all', 'read'); }], ln.now !== 'quiet' && paused() ? ['Resume calls', function () { pause(0); }] : null, ['Pause calls', function () { mnGo('pause'); }], +ln.minyan ? ['Minyan call', function () { came = !open; location.hash = 'minyan'; }] : null, +ln.lists ? ['Call lists', function () { came = !open; location.hash = 'lists'; }] : null, +ln.groups ? ['Group texts', function () { came = !open; location.hash = 'groups'; }] : null, +ln['class'] ? ['Class line', function () { came = !open; location.hash = 'class'; }] : null, ['Settings', function () { came = !open; location.hash = 'settings'; }], C.signout ? ['Sign out', function () { location.href = C.signout; }] : null]);
 		if (a === 'more') { var x0 = known(open), p9 = open, has = x0.last; pop(bt, [['Details', function () { deep = true; location.hash = '#i/' + encodeURIComponent(p9); }], team() ? [teamTo(p9) ? 'With ' + mate(teamTo(p9)) + '…' : 'Give to someone', function () { givePop(bt, p9); }] : null, team() ? ['Team comment', function () { cmtDlg(p9); }] : null, C.staff || how() === 'ask' ? null : ['Call another way', function () { callPop(bt, p9, true); }], p9.charAt(0) === '+' && +ln.notes ? ['Add note', function () { noteDlg(p9); }] : null, p9.charAt(0) === '+' && +ln.remind ? ['Remind me to call', function () { timeDlg('call', p9); }] : null, p9.charAt(0) === '+' && +ln.later ? ['Send a text later', function () { timeDlg('text', p9); }] : null, has && !C.staff ? [x0.pin ? 'Unpin' : 'Pin', function () { mark([p9], x0.pin ? 'unpin' : 'pin'); }] : null, has && !C.staff ? [x0.arch ? 'Unarchive' : 'Archive', function () { back(); mark([p9], x0.arch ? 'unarchive' : 'archive'); }] : null, has ? ['Mark as unread', function () { back(); mark([p9], 'unread'); }] : null, !C.staff && p9.charAt(0) === '+' ? (cur && cur.peer === p9 && cur.blocked ? ['Unblock', function () { block(p9, false); }] : ['Block', function () { block(p9, true); }]) : null]); }
 		if (a === 'group') { history.replaceState(null, '', location.pathname + '#groups'); route(); }
 		if (a === 'unsel') { sel = null; drawList(); }
@@ -229,7 +238,7 @@
 	function mnGo(p) { if (!open || /^menu/.test(open)) { came = true; location.hash = 'menu/' + p; } else { history.replaceState(null, '', location.pathname + '#menu/' + p); route(); } }
 	function mnMake() {
 		if (C.staff || !window.CBSMenu) { if (tab === 'menu') tab = 'msgs'; return; }
-		MN = window.CBSMenu({ T: T, ic: ic, box: box, BAD: BAD, ask1: ask1, pop: pop, subPage: subPage, fd: fd, clock: clock, stamp: stamp, err: err, app: app, go: mnGo, back: back, quiet: vmStop, draw: function (f) { if (tab === 'menu') { if (f) lastTab = ''; drawList(); } },
+		MN = window.CBSMenu({ T: T, ic: ic, box: box, BAD: BAD, ask1: ask1, pop: pop, subPage: subPage, fd: fd, clock: clock, stamp: stamp, err: err, app: app, go: mnGo, home: function () { history.replaceState(null, '', location.pathname); route(); }, size: function () { if (tab === 'menu') { lastTab = ''; route(); } }, back: back, quiet: vmStop, line: function (d) { ln = d; ask(); }, draw: function (f) { if (tab === 'menu') { if (f) lastTab = ''; drawList(); } },
 			busy: function () { var a = document.activeElement; return !!app.querySelector('.sms-dlg, .sms-pop') || !!(a && a.closest('.sms-mn') && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/checkbox|radio/.test(a.type)); } });
 	}
 	function clock(s) { return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + s % 60; }
@@ -242,7 +251,8 @@
 	}
 	function setTab(t) {
 		if (arch) { arch = false; deepA = false; if (location.hash === '#archived') history.replaceState(null, '', location.pathname); }
-		vmStop(); tab = t; store('cbs-tab', t); exp = null; lastTab = ''; sel = null; $('.sms-find').hidden = true; $('.sms-find input').value = ''; $('.sms-side').classList.remove('slim', 'mini'); cflt = ''; drawList(); roomy(); scr().scrollTop = 0;
+		vmStop(); var tb0 = tab; tab = t; store('cbs-tab', t); exp = null; lastTab = ''; sel = null; $('.sms-find').hidden = true; $('.sms-find input').value = ''; $('.sms-side').classList.remove('slim', 'mini'); cflt = ''; drawList(); roomy(); scr().scrollTop = 0;
+		if (!phone() && (t === 'menu' || t !== tb0)) { if (open) history.replaceState(null, '', location.pathname); route(); } // a computer: what was open on the right belongs to the tab before (what was typed there is kept); Menu shows the menu itself
 		if (MN) { MN.hush(); if (t === 'menu') MN.load(); } if (t === 'recents' || t === 'vm') loadCalls(); if (t === 'people' || t === 'keys') loadPpl(); if (t === 'msgs') load(true);
 	}
 	function loadCalls() { return T.api('sms/calls').then(function (d) { calls = d.items; C.vm = d.vm; drawList(); }).catch(function (x) { if (!calls) { calls = []; drawList(); err(x); } }); }
@@ -258,10 +268,10 @@
 		if (tab === 'people') {
 			if (!ppl) h = '<p class="sms-none">Loading…</p>';
 			else {
-				if (!q && week && week.length) { h += '<div class="sms-sec">This week</div>'; week.forEach(function (x, i) { var id = 'w' + i, y = x.peer ? { peer: x.peer, name: x.name, num: x.num } : { peer: 'none' + i, name: x.name, num: '' }; h += '<button type="button" class="sms-row wk" data-r="' + id + '" aria-expanded="' + (exp === id) + '">' + av(y) + '<span class="sms-t"><b dir="auto">' + T.esc(x.name) + '</b><span>' + T.esc(x.text) + '</span></span></button>' + (exp === id ? '<div class="sms-ex">' + (x.peer ? acts(y) : '<p>' + (x.cid ? 'No phone number in CiviCRM.' : 'No family member is linked in CiviCRM.') + '</p>') + '</div>' : ''); }); }
+				if (!q && week && week.length) { h += '<div class="sms-sec">This week</div>'; week.forEach(function (x, i) { var id = 'w' + i, y = x.peer ? { peer: x.peer, name: x.name, num: x.num } : { peer: 'none' + i, name: x.name, num: '' }; h += '<button type="button" class="sms-row wk" data-r="' + id + '"' + ra(id, y.peer) + '>' + av(y) + '<span class="sms-t"><b dir="auto">' + T.esc(x.name) + '</b><span>' + T.esc(x.text) + '</span></span></button>' + (exp === id && (phone() || !x.peer) ? '<div class="sms-ex">' + (x.peer ? acts(y) : '<p>' + (x.cid ? 'No phone number in CiviCRM.' : 'No family member is linked in CiviCRM.') + '</p>') + '</div>' : ''); }); }
 				if (!q && !C.staff) h += '<button type="button" class="sms-add" data-a="book">' + ic('add') + '<span>Add names from my phone’s contacts</span></button>';
 				ppl.filter(hit).forEach(function (x, i) { var c = x.name.trim().charAt(0).toUpperCase(), id = 'p' + x.peer + i; if (c.toLowerCase() === c.toUpperCase() && !/[\u0590-\u05ff]/.test(c)) c = '#'; if (c !== last) { h += '<div class="sms-sec">' + T.esc(c) + '</div>'; last = c; }
-					h += '<button type="button" class="sms-row" data-r="' + T.esc(id) + '" aria-expanded="' + (exp === id) + '">' + av(x) + '<span class="sms-t"><b dir="auto">' + T.esc(x.name) + '</b>' + (exp === id ? '<span>' + T.esc(x.num) + '</span>' : '') + '</span></button>' + (exp === id ? '<div class="sms-ex">' + acts(x) + '</div>' : ''); });
+					h += '<button type="button" class="sms-row" data-r="' + T.esc(id) + '"' + ra(id, x.peer) + '>' + av(x) + '<span class="sms-t"><b dir="auto">' + T.esc(x.name) + '</b>' + (exp === id && phone() ? '<span>' + T.esc(x.num) + '</span>' : '') + '</span></button>' + (exp === id && phone() ? '<div class="sms-ex">' + acts(x) + '</div>' : ''); });
 				if (!last) h += '<p class="sms-none">' + (q ? 'Nothing found.' : 'No contacts yet.') + '</p>';
 			}
 		} else if (!calls) h = '<p class="sms-none">Loading…</p>';
@@ -270,13 +280,35 @@
 			calls.filter(function (x) { return (tab === 'recents' || x.status === 'voicemail') && hit(x); }).forEach(function (x) {
 				var d = stamp(x.at).split(' · ')[0], id = 'c' + x.id, vm = tab === 'vm', kind = x.status === 'missed' ? 'miss' : x.dir === 'cal' ? 'out' : 'inc'; if (d !== last) { h += '<div class="sms-sec">' + T.esc(d) + '</div>'; last = d; }
 				var arrow = x.status === 'voicemail' ? TB[4][2] : kind === 'out' ? 'M9 5v2h6.59L4 18.59 5.41 20 17 8.41V15h2V5z' : kind === 'miss' ? 'M19.59 7L12 14.59 6.41 9H11V7H3v8h2v-4.59l7 7 9-9z' : 'M20 5.41L18.59 4 7 15.59V9H5v10h10v-2H8.41z';
-				h += '<button type="button" class="sms-row' + (vm && x['new'] ? ' un' : '') + (kind === 'miss' ? ' miss' : '') + '" data-r="' + id + '" aria-expanded="' + (exp === id) + '">' + av(x) + '<span class="sms-t"><b dir="auto">' + T.esc(label(x)) + '</b><span class="k"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + arrow + '"/></svg>' + T.esc(vm ? clock(x.sec) + (vmBox(x) ? ' · for ' + vmBox(x) : '') : called(x)) + '</span>' + (vm && x.body && exp !== id ? '<span class="tx" dir="auto">' + T.esc(x.body) + '</span>' : '') + '</span><span class="sms-d">' + hm(new Date(x.at)) + (vm && x['new'] ? '<i class="dot" aria-label="Not heard"></i>' : '') + '</span></button>' +
-					(exp === id ? '<div class="sms-ex">' + acts(x, x.status === 'voicemail' ? (vmText(x)) + player(x) : recs(x)) + '</div>' : '');
+				h += '<button type="button" class="sms-row' + (vm && x['new'] ? ' un' : '') + (kind === 'miss' ? ' miss' : '') + '" data-r="' + id + '"' + ra(id, x.peer) + '>' + av(x) + '<span class="sms-t"><b dir="auto">' + T.esc(label(x)) + '</b><span class="k"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + arrow + '"/></svg>' + T.esc(vm ? clock(x.sec) + (vmBox(x) ? ' · for ' + vmBox(x) : '') : called(x)) + '</span>' + (vm && x.body && (exp !== id || !phone()) ? '<span class="tx" dir="auto">' + T.esc(x.body) + '</span>' : '') + '</span><span class="sms-d">' + hm(new Date(x.at)) + (vm && x['new'] ? '<i class="dot" aria-label="Not heard"></i>' : '') + '</span></button>' +
+					(exp === id && phone() ? '<div class="sms-ex">' + acts(x, x.status === 'voicemail' ? (vmText(x)) + player(x) : recs(x)) + '</div>' : '');
 			});
 			if (!last) h = '<p class="sms-none">' + (q ? 'Nothing found.' : tab === 'vm' ? 'No voicemails.' : 'No calls yet. Calls to and from ' + C.num + ' show up here.') + '</p>';
 		}
-		if (h !== lastTab) { lastTab = h; li.innerHTML = h; vmShow(); }
+		if (h !== lastTab) { lastTab = h; li.innerHTML = h; vmShow(); } if (tab === 'vm' || tab === 'recents') pane();
 	}
+	function ra(id, p) { return phone() || /^none/.test(p) ? ' aria-expanded="' + (exp === id) + '"' : ' data-w="' + T.esc(p) + '"' + (exp === id && (tab === 'vm' || (p === 'private' ? !open : open === p)) ? ' aria-current="true"' : ''); }
+	/* a computer: what is on the right when no page is open: one voicemail, one call without a number, or a word about the tab */
+	var lastP = '';
+	function pane() {
+		if (open || phone() || tab === 'menu') return; var x = tab === 'vm' || tab === 'recents' ? (calls || []).filter(function (c) { return exp === 'c' + c.id && (tab === 'vm' || c.peer === 'private'); })[0] : null, m = $('.sms-main'), old = m.querySelector('.sms-vp'), bx = x && vmBox(x), v = x && x.status === 'voicemail';
+		var w = { recents: ['Recents', 'Choose a call to see everything with that person.'], people: ['Contacts', 'Choose a person to see their calls and texts.'], vm: ['Voicemail', 'Choose a message to read or hear it.'], keys: ['Keypad', 'You can also type or paste a number with your keyboard. Enter calls.'] }[tab] || ['Chabad Line', 'Calls and texts of ' + C.num + '.'];
+		var h = !x ? '<div class="sms-hello sms-vp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + TB.filter(function (t) { return t[0] === tab; })[0][2] + '"/></svg><h2>' + w[0] + '</h2><p>' + w[1] + '</p></div>' :
+			'<div class="sms-vp"><div class="in"><header>' + av(x) + '<div><h2 dir="auto">' + T.esc(label(x)) + '</h2><p>' + (x.name || x.maybe ? T.esc(x.num) + ' · ' : '') + T.esc(stamp(x.at)) + '</p></div>' + (bx ? '<span class="for">For ' + T.esc(bx) + '</span>' : '') + '</header>' + (v ? player(x) + '<div class="wd">' + (vmText(x) || '<p class="full">There is no text for this message.</p>') + '</div>' : '<div class="wd"><p class="full">' + said(x) + '</p></div>' + recs(x)) + acts(x) + '</div></div>';
+		if (old && h === lastP) return; var y = old ? old.scrollTop : 0; lastP = h; m.innerHTML = h; m.firstChild.scrollTop = y; vmShow();
+	}
+	/* a computer: calls and texts with one person, next to their details */
+	function hist(d, p) {
+		var l = (d.items || (calls || []).filter(function (x) { return x.peer === p; })).filter(function (x) { return /^(in|out|cal|cin|nte|rem|que|ain)$/.test(x.dir); }).slice().sort(function (a, b) { return new Date(b.at) - new Date(a.at); }), day = '';
+		var h = l.slice(0, 40).map(function (x) {
+			var call = x.dir === 'cal' || x.dir === 'cin', k = call ? kind(x) : x.dir, t = stamp(x.at).split(' · ')[0], o = ''; if (t !== day) { o = '<h4>' + T.esc(t) + '</h4>'; day = t; }
+			if (x.dir === 'ain') return o + '<div class="ai">' + aiHtml(x) + '</div>';
+			var ti = call ? said(x) : { 'in': 'Text received', out: 'Text sent', nte: 'Note', rem: 'Reminder to call', que: 'Text to be sent' }[k], by = !call && x.by ? ' · ' + (x.mine ? 'You' : T.esc(x.by)) : '', n = (x.media || []).length;
+			return o + '<div class="ev ' + k + (exp === 'c' + x.id && tab === 'recents' ? ' on' : '') + '"><i>' + (call ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + AR[k] + '"/></svg>' : ic(k === 'nte' ? 'note' : k === 'rem' ? 'bell' : 'chat')) + '</i><div><b>' + ti + by + '</b>' + (call ? (k === 'vm' ? vmText(x) + player(x) : recs(x)) : (x.body ? '<p dir="auto">' + T.esc(x.body) + '</p>' : '') + (n && (k === 'in' || k === 'out') ? '<p>' + (n > 1 ? n + ' pictures or files' : 'A picture or file') + '</p>' : '')) + '</div><time>' + hm(new Date(x.at)) + '</time></div>';
+		}).join('');
+		return '<section class="his"><h3>Calls and texts</h3>' + (h || '<p class="sms-none">' + (d.items ? 'Nothing yet.' : 'Loading…') + '</p>') + (l.length > 40 ? '<button type="button" class="all" data-a="ms" data-p="' + T.esc(p) + '">Open the whole conversation</button>' : '') + '</section>';
+	}
+	if (window.matchMedia) { var mqV = matchMedia('(max-width: 782px)'); if (mqV.addEventListener) mqV.addEventListener('change', function () { if (!root || tab === 'menu') return; lastTab = ''; if (open) { drawList(); if (detail && redraw) redraw(); } else route(); }); }
 	/* Recents, like Samsung's Phone app (One UI 9): an arrow, the name, the time; a tapped call opens as its own card. Calls of one person in a row are together: Name (2) */
 	function long(s) { var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), o = []; if (h) o.push(h + (h === 1 ? ' hr' : ' hrs')); if (m) o.push(m + (m === 1 ? ' min' : ' mins')); if (s % 60 && !h || !o.length) o.push(s % 60 + ' sec'); return o.join(' '); }
 	function kind(x) { return x.status === 'voicemail' ? 'vm' : x.status === 'missed' ? 'miss' : x.dir === 'cal' ? 'out' : 'inc'; }
@@ -285,9 +317,9 @@
 	function recents(l) {
 		var g = [], h = '', day = ''; l.forEach(function (x) { var p = g[g.length - 1], d = stamp(x.at).split(' · ')[0]; if (p && p.d === d && p.x.peer === x.peer && kind(p.x) === kind(x) && x.peer !== 'private') p.l.push(x); else g.push({ d: d, x: x, l: [x] }); });
 		g.forEach(function (y, i) {
-			var x = y.x, id = 'c' + x.id, k = kind(x), op = y.l.some(function (z) { return exp === 'c' + z.id; }), nw = y.d !== day, n = y.l.length > 1 ? ' (' + y.l.length + ')' : '', ar = '<i class="ar ' + k + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + AR[k] + '"/></svg></i>', p = T.esc(x.peer);
+			var x = y.x, id = 'c' + x.id, k = kind(x), op = phone() && y.l.some(function (z) { return exp === 'c' + z.id; }), nw = y.d !== day, n = y.l.length > 1 ? ' (' + y.l.length + ')' : '', ar = '<i class="ar ' + k + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + AR[k] + '"/></svg></i>', p = T.esc(x.peer);
 			if (nw) { h += (i ? '</div>' : '') + '<div class="sms-sec">' + T.esc(y.d) + '</div>' + (op ? '' : '<div class="sms-rc">'); day = y.d; }
-			if (!op) { h += '<button type="button" class="sms-rw" data-r="' + id + '" aria-expanded="false" aria-label="' + T.esc(label(x) + n + ', ' + said(x) + ', ' + hm(new Date(x.at))) + '">' + ar + '<b dir="auto">' + T.esc(label(x)) + n + '</b><span>' + hm(new Date(x.at)) + '</span></button>'; return; }
+			if (!op) { h += '<button type="button" class="sms-rw" data-r="' + id + '"' + ra(id, x.peer) + ' aria-label="' + T.esc(label(x) + n + ', ' + said(x) + ', ' + hm(new Date(x.at))) + '">' + ar + '<b dir="auto">' + T.esc(label(x)) + n + '</b><span>' + hm(new Date(x.at)) + '</span></button>'; return; }
 			var b = function (a, c, i1, l1) { return '<button type="button" class="' + c + '" data-a="' + a + '" data-p="' + p + '" aria-label="' + l1 + '" title="' + l1 + '">' + i1 + '</button>'; }, us = x.peer.charAt(0) === '+';
 			h += (nw ? '' : '</div>') + '<div class="sms-rc op"><button type="button" class="hd" data-r="' + (exp || id) + '" aria-expanded="true"><b dir="auto">' + T.esc(label(x)) + n + '</b></button>' + (x.name || x.maybe ? av(x) : '') + (us && (x.name || x.maybe) ? '<button type="button" class="nu" data-a="nf" data-p="' + p + '" aria-label="Details of ' + T.esc(x.num) + '">' + T.esc(x.num) + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>' : '') +
 				y.l.map(function (z) { return '<p class="ln ' + k + '">' + ar + said(z) + '</p><p class="hr">' + hm(new Date(z.at)) + '</p>' + (k === 'vm' ? vmText(z) + player(z) : recs(z)); }).join('') +
@@ -389,7 +421,8 @@
 			if (x === 'add' && p) { side1 = true; location.hash = '#i/' + encodeURIComponent(p); }
 			if (x === 'go') { if (p) callPop(b, p); else if (!dialed) { var o = (calls || []).filter(function (c) { return c.dir === 'cal'; })[0]; if (o) set(o.num); } else if (/^\d{3,6}$/.test(dialed)) location.href = 'tel:' + dialed; else T.toast('Type a full phone number.'); }
 		});
-		document.addEventListener('keydown', function (e) { if (tab !== 'keys' || open || live || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName) || app.querySelector('.sms-dlg,.sms-pop')) return; if (/^[0-9*#+]$/.test(e.key)) set(dialed + e.key); if (e.key === 'Backspace') set(dialed.slice(0, -1).replace(/[\s()-]+$/, '')); });
+		document.addEventListener('keydown', function (e) { if (tab !== 'keys' || open || live || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName) || app.querySelector('.sms-dlg,.sms-pop')) return; if (/^[0-9*#+]$/.test(e.key)) set(dialed + e.key); if (e.key === 'Backspace') set(dialed.slice(0, -1).replace(/[\s()-]+$/, '')); if (e.key === 'Enter' && !phone() && dialed && (e.target === document.body || k.contains(e.target))) { e.preventDefault(); k.querySelector('.go').click(); } });
+		document.addEventListener('paste', function (e) { if (tab !== 'keys' || open || live || phone() || /INPUT|TEXTAREA/.test(e.target.tagName) || app.querySelector('.sms-dlg,.sms-pop')) return; var v = ((e.clipboardData && e.clipboardData.getData('text')) || '').trim(); if (/^[\d\s().+*#-]{3,24}$/.test(v)) { e.preventDefault(); set(fmt(v.replace(/[^\d+*#]/g, ''))); } });
 	}
 	/* a small menu under a button */
 	function pop(b, l) {
@@ -417,7 +450,7 @@
 	function drawTop() {
 		var h, n = sel ? Object.keys(sel) : null, all = function (k) { return n.every(function (p) { return known(p)[k]; }); }, b = function (a, i, l, x) { return '<button type="button" class="sms-ib" data-a="' + a + '"' + (x || '') + ' aria-label="' + l + '" title="' + l + '">' + ic(i) + '</button>'; };
 		if (n) h = b('unsel', 'close', 'Cancel') + '<h1>' + n.length + '</h1>' + b('mk', 'pin', all('pin') ? 'Unpin' : 'Pin', ' data-do="' + (all('pin') ? 'unpin' : 'pin') + '"') + b('mk', 'arch', arch ? 'Unarchive' : 'Archive', ' data-do="' + (arch ? 'unarchive' : 'archive') + '"') + b('mk', 'unread', all('unread') ? 'Mark as read' : 'Mark as unread', ' data-do="' + (all('unread') ? 'read' : 'unread') + '"');
-		else { h = '<div class="sms-big" aria-hidden="true"><b>' + (arch ? 'Archived' : '<i>Chabad</i> Line') + '</b></div>' + (arch ? b('home', 'back', 'Back') + '<h1>Archived</h1>' : '<img src="' + T.esc(C.icon) + '" alt="" width="36" height="36"><h1>Chabad Line</h1>') + (tab === 'recents' && !arch ? b('cflt', 'filter', 'Filter calls', cflt ? ' aria-pressed="true"' : '') : '') + b('find', 'search', 'Search conversations') + '<button type="button" class="sms-ib sms-me" data-a="menu" aria-label="Account and settings" title="Account and settings"><i><img src="' + T.esc(C.me) + '" alt=""></i></button>'; }
+		else { var lg = '<img class="sms-lgo" src="' + T.esc(C.me) + '" alt="">'; h = '<div class="sms-big" aria-hidden="true"><b>' + (arch ? 'Archived' : lg + '<i>Chabad</i> Line') + '</b></div>' + (arch ? b('home', 'back', 'Back') + '<h1>Archived</h1>' : '<h1>' + lg + 'Chabad Line</h1>') + (tab === 'recents' && !arch ? b('cflt', 'filter', 'Filter calls', cflt ? ' aria-pressed="true"' : '') : '') + b('find', 'search', 'Search conversations') + '<button type="button" class="sms-ib sms-me" data-a="menu" aria-label="Menu and settings" title="Menu and settings">' + ic('burger') + '</button>'; }
 		var e = $('.sms-top'); if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; } $('.sms-side').classList.toggle('picking', !!n);
 	}
 	function fd(o) { var f = new FormData(); Object.keys(o).forEach(function (k) { f.append(k, o[k]); }); return f; }
@@ -443,13 +476,13 @@
 	}
 
 	function thread(p, quiet) {
-		var my = ++seq;
+		var my = ++seq, look = detail && side1 && !phone(); // look: opened from a list on a computer; their texts stay unread until the conversation is opened
 		var had = !quiet && !detail && memo[p];
 		if (!quiet) { cur = null; lastDraw = ''; frame(known(p)); if (had) { cur = had; var h0 = $('.sms-who'); if (h0) h0.innerHTML = head(had); drawLog(true); } }
-		return T.api('sms/thread?peer=' + encodeURIComponent(p) + (detail ? '&brief=1' : '') + (document.visibilityState === 'visible' ? '&seen=1' : '')).then(function (d) {
+		return T.api('sms/thread?peer=' + encodeURIComponent(p) + (detail ? '&brief=1' : '') + (document.visibilityState === 'visible' && !look ? '&seen=1' : '')).then(function (d) {
 			if (my !== seq || open !== p) return;
 			var fresh = !cur; cur = d; memo[p] = d; badge(d.unread);
-			(items || []).forEach(function (x) { if (x.peer === p) x.unread = 0; }); drawList();
+			if (!look) (items || []).forEach(function (x) { if (x.peer === p) x.unread = 0; }); drawList();
 			if (fresh) { var h = $('.sms-who'); if (h && !detail) h.innerHTML = head(d); whoAsk(d); } else if (had) whoAsk(d);
 			drawLog(fresh); if (detail && redraw) redraw();
 		}).catch(function (x) { if (!quiet) err(x); });
@@ -482,16 +515,16 @@
 		var was = '';
 		var draw = function () {
 			if (!detail || open !== p) return;
-			var d = cur && cur.peer === p ? cur : known(p), us = p.match(/^\+1(\d{3})(\d{3})(\d{4})$/), shared = d.shared && d.shared.length, here = !C.staff && !d.name && !shared;
+			var wide = !phone(), tb = wide && side1 && (tab === 'recents' || tab === 'people'), d = cur && cur.peer === p ? cur : wide && memo[p] || known(p), us = p.match(/^\+1(\d{3})(\d{3})(\d{4})$/), shared = d.shared && d.shared.length, here = !C.staff && !d.name && !shared;
 			var act = function (i, l, at) { return (at.charAt(0) === 'h' ? '<a ' + at + '>' : '<button type="button" ' + at + '>') + '<i>' + ic(i) + '</i><span>' + l + '</span>' + (at.charAt(0) === 'h' ? '</a>' : '</button>'); };
-			var h = '<header class="sms-bar"><button type="button" class="sms-ib" data-a="back" aria-label="Back to the conversation">' + ic('back') + '</button><div class="sms-who"><span><b>Details</b></span></div></header><div class="sms-info">' + av(d) +
+			var h = (tb ? '' : '<header class="sms-bar"><button type="button" class="sms-ib" data-a="back" aria-label="Back to the conversation">' + ic('back') + '</button><div class="sms-who"><span><b>Details</b></span></div></header>') + '<div class="sms-info' + (wide ? ' wd2' + (tb ? ' top' : '') + '"><div class="g"><section class="pr">' : '">') + av(d) +
 				'<h2 dir="auto">' + T.esc(label(d)) + '</h2>' + (d.name || d.maybe ? '<p>' + T.esc(d.num) + '</p>' : '') +
 				(d.brief ? '<p>' + T.esc(d.brief) + '</p>' : '') + (shared ? '<p>In your contacts for: ' + T.esc(d.shared.join(', ')) + '</p>' : here ? '<p>' + (d.asked && !d.maybe ? 'Not in your contacts. Caller ID has no name.' : 'Not in your contacts') + '</p>' : '') +
 				'<div class="sms-acts">' + act('call', 'Call', 'data-a="call"') + act('chat', 'Message', 'data-a="ms" data-p="' + T.esc(p) + '"') + (here ? act('add', 'Save name', 'data-a="name"') : '') +
 				(here && us ? act('search', 'Look up', 'href="https://www.fastpeoplesearch.com/' + us[1] + '-' + us[2] + '-' + us[3] + '" target="_blank" rel="noopener noreferrer"') : '') +
-				(here && us && d.items && d.items.length && !d.asked ? act('card', 'Caller ID 1¢', 'data-a="cid"') : '') + '</div>' +
-				(us && +ln.notes ? '<button type="button" class="sms-line sms-ln" data-a="nt">' + ic('note') + '<span>Add note</span></button>' : '') + (us && +ln.remind ? '<button type="button" class="sms-line sms-ln" data-a="rm">' + ic('bell') + '<span>Remind me to call</span></button>' : '') + '<button type="button" class="sms-line sms-ln" data-a="copy">' + ic('copy') + '<span>Copy phone number<small>' + T.esc(d.num) + '</small></span></button>' + (us && d.items && !C.staff ? '<button type="button" class="sms-line sms-blk" data-a="blk">' + ic('close') + '<span>' + (d.blocked ? 'Unblock number<small>Calls and texts are blocked now</small>' : 'Block number<small>Callers hear a busy signal, and texts stay hidden</small>') + '</span></button>' : '') + '</div>';
-			if (h !== was) { was = h; $('.sms-main').innerHTML = h; }
+				(here && us && d.items && d.items.length && !d.asked ? act('card', 'Caller ID 1¢', 'data-a="cid"') : '') + '</div>' + (wide ? '</section>' + hist(d, p) + '<section class="ls">' : '') +
+				(us && +ln.notes ? '<button type="button" class="sms-line sms-ln" data-a="nt">' + ic('note') + '<span>Add note</span></button>' : '') + (us && +ln.remind ? '<button type="button" class="sms-line sms-ln" data-a="rm">' + ic('bell') + '<span>Remind me to call</span></button>' : '') + '<button type="button" class="sms-line sms-ln" data-a="copy">' + ic('copy') + '<span>Copy phone number<small>' + T.esc(d.num) + '</small></span></button>' + (us && d.items && !C.staff ? '<button type="button" class="sms-line sms-blk" data-a="blk">' + ic('close') + '<span>' + (d.blocked ? 'Unblock number<small>Calls and texts are blocked now</small>' : 'Block number<small>Callers hear a busy signal, and texts stay hidden</small>') + '</span></button>' : '') + (wide ? '</section></div>' : '') + '</div>';
+			if (h !== was) { var o1 = was && $('.sms-info'), y1 = o1 ? o1.scrollTop : 0; was = h; $('.sms-main').innerHTML = h; if (wide) { $('.sms-info').scrollTop = y1; vmShow(); } }
 		};
 		redraw = draw; draw(); return thread(p, true);
 	}
@@ -691,7 +724,7 @@
 		if (!p || location.hash === '#find') findOn(location.hash === '#find'); open = p; if (!p) came = false; if (!!p !== app.classList.contains('sms-open')) { app.classList.add('moved'); clearTimeout(mvT); mvT = setTimeout(function () { app.classList.remove('moved'); }, 320); } /* only when a page opens or closes, never between the tabs */ app.classList.toggle('sms-open', !!p); drawList();
 		if (C.staff && (p === 'minyan' || p === 'class' || /^(lists|groups|menu)/.test(p || '') || (p === 'new' && few()))) { history.replaceState(null, '', location.pathname); route(); return; }
 		if (MN) { if (/^menu\//.test(p || '')) { MN.open(p.slice(5)); return; } MN.close(); }
-		if (p === 'settings') (C.staff ? staffSet : settings)(); else if (/^lists/.test(p || '')) lists(p.slice(6)); else if (/^groups/.test(p || '')) groups(p.slice(7)); else if (p === 'class') klass(); else if (p === 'minyan') minyan(); else if (p === 'new') newChat(); else if (detail) info(p); else if (p) thread(p); else { cur = null; seq++; $('.sms-main').innerHTML = '<div class="sms-hello">' + ic('chat') + '<h2>Chabad Line</h2><p>Calls and texts of ' + C.num + '.</p></div>'; }
+		if (p === 'settings') (C.staff ? staffSet : settings)(); else if (/^lists/.test(p || '')) lists(p.slice(6)); else if (/^groups/.test(p || '')) groups(p.slice(7)); else if (p === 'class') klass(); else if (p === 'minyan') minyan(); else if (p === 'new') newChat(); else if (detail) info(p); else if (p) thread(p); else if (MN && tab === 'menu' && !phone()) MN.open('home'); else if (!phone()) { cur = null; seq++; lastP = ''; $('.sms-main').innerHTML = ''; pane(); } else { cur = null; seq++; $('.sms-main').innerHTML = '<div class="sms-hello">' + ic('chat') + '<h2>Chabad Line</h2><p>Calls and texts of ' + C.num + '.</p></div>'; }
 	}
 
 	/* ---------- the team: helpers with their own sign-in (team.php) ---------- */
@@ -932,7 +965,7 @@
 	}
 	function pushOff() { return sub().then(function (s) { return s && s.unsubscribe(); }).then(function () { return T.api('push/unsubscribe', { method: 'POST', body: fd({ id: store('cbs-push') || '' }) }); }).then(function () { store('cbs-push', null); }); }
 	function ask() { // inside the installed app: offer notifications until they are on
-		var a0 = $('.sms-ask'), lc = +ln.notes ? lastCall() : null, bn = paused() ? '<p>Calls are paused until ' + hm(new Date(ln.pause * 1000)) + '.</p><button type="button" data-a="resume">Resume calls</button>' : lc ? '<p>Add a note about your call with ' + T.esc(label(known(lc.p))) + '?</p><button type="button" data-a="lastn">Add note</button><button type="button" data-a="lastx">No</button>' : '';
+		var a0 = $('.sms-ask'), lc = +ln.notes ? lastCall() : null, bn = paused() ? '<p>Calls are paused until ' + till(ln.pause) + '.</p><button type="button" data-a="resume">Resume calls</button>' : lc ? '<p>Add a note about your call with ' + T.esc(label(known(lc.p))) + '?</p><button type="button" data-a="lastn">Add note</button><button type="button" data-a="lastx">No</button>' : '';
 		a0.classList.toggle('all', !!bn); if (bn) { if (a0.dataset.h !== bn) { a0.dataset.h = bn; a0.innerHTML = bn; } a0.hidden = false; return; } if (a0.dataset.h) { a0.dataset.h = ''; a0.innerHTML = ''; }
 		var a = $('.sms-ask'), show = installed() && pushOk() && Notification.permission === 'default' && Date.now() - (+store('cbs-ask') || 0) > 7 * 864e5;
 		if (!show && !C.book && phone() && Date.now() - (+store('cbs-book') || 0) > 30 * 864e5) { a.hidden = false; a.innerHTML = '<p>Show names from your phone’s contacts?</p><button type="button" data-a="book">Add contacts</button><button type="button" data-a="nobook">Not now</button>'; return; }
@@ -958,15 +991,15 @@
 	var ln = C.line || {};
 	function lineLoad() { return T.api('sms/line').then(function (d) { ln = d; if (open === 'settings') settings(); }).catch(function (e) { if (open === 'settings') err(e); }); }
 	function lineSave(k, v, still) { return T.api('sms/line', { method: 'POST', body: fd({ k: k, v: v }) }).then(function (d) { ln = d; if (open !== 'settings') return; if (still) { var s = $('.sms-now'); if (s) s.textContent = lineNow(); } else settings(); }).catch(function (e) { err(e); if (open === 'settings') settings(); }); }
-	function lineNow() { return ln.now === 'quiet' ? 'It is Shabbat or Yom Tov now, so nothing rings.' : ln.now === 'paused' ? 'Paused until ' + hm(new Date(ln.pause * 1000)) + '. Calls go to voicemail.' : ln.now === 'shut' ? 'Closed now. Calls go to voicemail.' : 'Open now. Calls ring your phone.'; }
+	function lineNow() { return ln.now === 'quiet' ? 'It is Shabbat or Yom Tov now, so nothing rings.' : ln.now === 'paused' ? 'Paused until ' + till(ln.pause) + '. Callers hear it ring, and then the answering machine.' : ln.now === 'shut' ? 'Closed now. Calls go to voicemail.' : 'Open now. Calls ring your phone.'; }
 	function block(p, on) {
 		return T.api('sms/block', { method: 'POST', body: fd({ peer: p, on: on ? 1 : 0 }) }).then(function (d) { ln = d; load(true); if (open === 'settings') settings(); else if (open === p) again(p); T.toast(on ? 'Number blocked.' : 'Number unblocked.', on ? 'Undo' : null, on ? function () { block(p, false); } : null); }).catch(err);
 	}
 	/* pause, notes, reminders, texts for later */
+	function till(ts) { var d = new Date(ts * 1000); return (d.toDateString() === new Date().toDateString() ? '' : d.toLocaleDateString([], { weekday: 'long' }) + ', ') + hm(d); }
 	function paused() { return ln.pause * 1000 > Date.now(); }
 	function when(at) { var d = new Date(at), n = new Date(), day = function (x) { return new Date(x.getFullYear(), x.getMonth(), x.getDate()); }, k = Math.round((day(d) - day(n)) / 864e5), t1 = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); return (d < n ? 'soon' : k === 0 ? 'today at ' + t1 : k === 1 ? 'tomorrow at ' + t1 : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + ' at ' + t1); }
-	function pause(f) { return T.api('sms/pause', { method: 'POST', body: fd({ 'for': f }) }).then(function (d) { ln = d; ask(); if (open === 'settings') settings(); T.toast(paused() ? 'Calls paused until ' + hm(new Date(ln.pause * 1000)) + '.' : 'Calls ring again.'); }).catch(err); }
-	function pausePop(b) { pop(b, [['30 minutes', 30], ['1 hour', 60], ['2 hours', 120], ['4 hours', 240], ['Until 8 AM', 'morning']].map(function (x) { return [x[0], function () { pause(x[1]); }]; })); }
+	function pause(f) { return T.api('sms/pause', { method: 'POST', body: fd({ 'for': f }) }).then(function (d) { ln = d; ask(); if (open === 'settings') settings(); if (MN) MN.load(true); T.toast(paused() ? 'Calls paused until ' + till(ln.pause) + '.' : 'Calls ring again.'); }).catch(err); }
 	function lastCall() { try { var x = JSON.parse(store('cbs-last')), g = Date.now() - x.at; return x && x.p && g > 2e4 && g < 72e5 ? x : null; } catch (e) { return null; } }
 	function todo(o, ok) { return T.api('sms/todo', { method: 'POST', body: fd(o) }).then(function (d) { T.toast(typeof ok === 'function' ? ok(d) : ok); if (o.peer && open === o.peer) thread(o.peer, true); return d; }); }
 	function unTodo(id) { todo({ del: id }, 'Removed.').then(function () { if (open === 'settings') lineLoad(); else if (open && !page(open)) thread(open, true); }).catch(function (e) { err(e); if (open === 'settings') lineLoad(); }); }
@@ -1016,7 +1049,7 @@
 		var o = ln, D = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], L = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 		var who = function (v, t, s) { return row('label class="sms-op"', t, s, '<input type="radio" name="who" value="' + v + '"' + (o.who === v ? ' checked' : '') + '>'); };
 		var tm = function (k, l) { return '<label>' + l + '<input type="time" data-l="' + k + '" value="' + o[k] + '"></label>'; }, ta = function (k, l, note) { return '<div class="sms-op sms-tx"><label>' + l + '<textarea rows="3" maxlength="300" data-t="' + k + '">' + T.esc(o[k]) + '</textarea></label><small>' + note + '</small><button type="button" data-d="save" data-k="' + k + '">Save</button></div>'; };
-		return '<h3>Pause calls</h3><div class="sms-card">' + (paused() ? row('div class="sms-op sms-bk1"', 'Paused until ' + hm(new Date(o.pause * 1000)), 'Calls go to voicemail.', '<button type="button" data-d="resume">Resume</button>') : bt('pause', 'Pause calls', 'For a visit, a class or a simcha. Calls start ringing again by themselves.')) + sw('urgent', +o.urgent, 'Urgent calls always ring', 'Callers who press 9, for urgent rabbinical assistance. Also outside your phone hours.') + '</div>' +
+		return '<h3>Pause calls</h3><div class="sms-card">' + (paused() ? row('div class="sms-op sms-bk1"', 'Paused until ' + till(o.pause), 'Callers hear it ring, and then the answering machine.', '<button type="button" data-d="resume">Resume</button>') : '') + bt('pause', 'Pause calls', 'Every call or one number: now, later or every week. Calls start ringing again by themselves.') + sw('urgent', +o.urgent, 'Urgent calls always ring', 'Callers who press 9, for urgent rabbinical assistance. Also outside your phone hours.') + '</div>' +
 			'<h3>Phone hours</h3><div class="sms-card">' + sw('hours', +o.hours, 'Phone hours', 'Outside these hours, calls go to voicemail and your phone doesn’t ring.') + (+o.hours ?
 			'<div class="sms-op sms-hr"><label>Open<input type="time" data-l="from" value="' + o.from + '"></label><label>Close<input type="time" data-l="to" value="' + o.to + '"></label></div><div class="sms-op sms-dy" role="group" aria-label="Open days">' + D.map(function (x, i) { return '<button type="button" data-day="' + i + '" aria-label="' + L[i] + '" aria-pressed="' + (o.days.indexOf(i) > -1) + '">' + x + '</button>'; }).join('') + '</div>' +
 			'' : '') + '</div><p class="nt"><span class="sms-now">' + lineNow() + '</span> On Shabbat and Yom Tov nothing ever rings.</p>' +
@@ -1054,7 +1087,7 @@
 	I.ban = 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9A7.9 7.9 0 0 1 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1A7.9 7.9 0 0 1 20 12c0 4.42-3.58 8-8 8z';
 	function setSay(g, on) { // the small line under a row: how it is set now
 		var o = ln, l = function (a) { a = a.filter(Boolean).join(', '); return a ? a.charAt(0).toUpperCase() + a.slice(1) : ''; };
-		return { calls: paused() ? 'Paused until ' + hm(new Date(o.pause * 1000)) : l([{ carrier: 'carrier only', net: 'Wi-Fi and mobile data', ask: 'you decide every call' }[how()], +o.hours && 'phone hours on', +o.back && 'text back on']),
+		return { calls: paused() ? 'Paused until ' + till(o.pause) : l([{ carrier: 'carrier only', net: 'Wi-Fi and mobile data', ask: 'you decide every call' }[how()], +o.hours && 'phone hours on', +o.back && 'text back on']),
 			rec: +o.recall ? 'Every call is recorded' : l([+o.rec && 'record button', +o.ai && 'call notes']) || 'Off',
 			texts: l([+o.later && 'texts for later', +o.remind && 'reminders', +o.auto && 'automatic answers']) || 'Reminders, texts for later, answers',
 			people: l([+o.week && 'birthdays and yahrzeits', +o.notes && 'notes']) || 'Birthdays, yahrzeits, notes',
@@ -1108,7 +1141,7 @@
 			e.onclick = function (v) { var gg = v.target.closest('[data-g]'); if (gg) { setTo = gg.dataset.to || null; setDeep = true; location.hash = 'settings/' + gg.dataset.g; return; } var y = v.target.closest('[data-day]'); if (y) { y.setAttribute('aria-pressed', y.getAttribute('aria-pressed') !== 'true'); lineSave('days', [].slice.call(e.querySelectorAll('[data-day][aria-pressed=true]')).map(function (x) { return x.dataset.day; }).join(''), true); return; } var b = v.target.closest('[data-d]'); if (!b) return; var bb = b; b = b.dataset.d;
 				if (b === 'report') { bb.disabled = true; T.api('sms/report', { method: 'POST' }).then(function (r) { T.toast('Sent to ' + r.to + '.'); }).catch(err).then(function () { bb.disabled = false; }); }
 				if (b === 'test') T.api('push/test', { method: 'POST', body: fd({ id: store('cbs-push') }) }).then(function () { T.toast('Test sent.'); }).catch(err);
-				if (b === 'pause') pausePop(bb); if (b === 'resume') pause(0); if (b === 'unblock') { bb.disabled = true; block(bb.dataset.p, false); } if (b === 'undo') { bb.disabled = true; unTodo(bb.dataset.id); } if (b === 'mateadd') mateAdd(); if (b === 'mate') matePop(bb, bb.dataset.id); if (b === 'lists') { history.replaceState(null, '', location.pathname + '#lists'); route(); } if (b === 'minyan' || b === 'class' || b === 'groups') { history.replaceState(null, '', location.pathname + '#' + b); route(); }
+				if (b === 'pause') mnGo('pause'); if (b === 'resume') pause(0); if (b === 'unblock') { bb.disabled = true; block(bb.dataset.p, false); } if (b === 'undo') { bb.disabled = true; unTodo(bb.dataset.id); } if (b === 'mateadd') mateAdd(); if (b === 'mate') matePop(bb, bb.dataset.id); if (b === 'lists') { history.replaceState(null, '', location.pathname + '#lists'); route(); } if (b === 'minyan' || b === 'class' || b === 'groups') { history.replaceState(null, '', location.pathname + '#' + b); route(); }
 				if (b === 'save') { var tx = e.querySelector('[data-t=' + bb.dataset.k + ']').value.trim(); lineSave(bb.dataset.k, tx, true).then(function () { if (ln[bb.dataset.k] === tx) T.toast('Saved.'); }); }
 				if (b === 'ansdel') bb.closest('.an').remove(); if (b === 'ansadd') { e.querySelector('.sms-as').insertAdjacentHTML('beforeend', ansRow(['', ''])); e.querySelector('.an:last-child input').focus(); }
 				if (b === 'anssave') { var al = [].slice.call(e.querySelectorAll('.an')).map(function (x) { return [x.querySelector('input').value, x.querySelector('textarea').value]; }); T.api('sms/line', { method: 'POST', body: fd({ k: 'answers', v: JSON.stringify(al) }) }).then(function (d) { ln = d; settings(); T.toast('Answers saved.'); }).catch(err); }

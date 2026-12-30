@@ -79,11 +79,11 @@ function cbm_menu_now() {
 		$c = $q ? false : apply_filters( 'cb_ivr_closed', false, '' ); $s = $c ? ( 'paused' === $c ? 'paused' : 'closed' ) : '';
 	}
 	$a = array(); foreach ( cbm_menu()['ann'] as $x ) if ( cbm_menu_ann_on( $x, $n ) ) $a[] = $x;
-	if ( ! $q && ! $s && array_filter( $a, function ( $x ) { return 'add' !== $x['mode']; } ) ) $s = 'rest';
+	if ( ! $q && ( ! $s || 'paused' === $s ) && array_filter( $a, function ( $x ) { return 'add' !== $x['mode']; } ) ) $s = 'rest';
 	return array( 'n' => $n, 'ymd' => $n->format( 'Y-m-d' ), 'quiet' => $q, 'shut' => $s, 'ann' => $a );
 }
 function cbm_menu_ann_on( $x, DateTimeImmutable $n ) {
-	$t = $n->format( 'Y-m-d\TH:i' ); return ! empty( $x['on'] ) && ( empty( $x['from'] ) || $x['from'] <= $t ) && ( empty( $x['to'] ) || $x['to'] > $t ) && ( empty( $x['days'] ) || false !== strpos( $x['days'], $n->format( 'w' ) ) );
+	$t = $n->format( 'Y-m-d\TH:i' ); return ! empty( $x['on'] ) && ( empty( $x['from'] ) || $x['from'] <= $t ) && ( empty( $x['to'] ) || $x['to'] > $t ) && ( '' === (string) ( $x['days'] ?? '' ) || false !== strpos( $x['days'], $n->format( 'w' ) ) );
 }
 /** Words that change by themselves, from the times on the website. */
 function cbm_menu_words( $t, $x = null ) {
@@ -133,7 +133,7 @@ add_filter( 'cb_ivr_say', function ( $x, $t ) { try { return $x ?? ( cbm_menu_on
 function cbm_menu_gather( $in, $m, $sec = 7, $one = '' ) { $q = array( 'm' => $m ); if ( $one ) $q['one'] = $one; return '<Gather input="dtmf" numDigits="1" finishOnKey="" timeout="' . (int) $sec . '" action="' . cb_ivr_x( cb_ivr_url( 'key', $q ) ) . '">' . $in . '</Gather>'; }
 function cbm_menu_goto( $m, $again = 1 ) { return cb_ivr_go( 'main' === $m ? 'start' : 'menu', array( 'm' => $m ) + ( $again ? array( 'again' => 1 ) : array() ) ); }
 function cbm_menu_step( $step, $q, $p ) {
-	$M = cbm_menu(); if ( empty( $M['on'] ) || ! in_array( $step, array( 'start', 'menu', 'key', 'whisper', 'after', 'message', 'bye' ), true ) ) return null;
+	$M = cbm_menu(); if ( empty( $M['on'] ) || ! in_array( $step, array( 'start', 'menu', 'key', 'whisper', 'after', 'message', 'bye' ), true ) ) return in_array( $step, array( 'ringing', 'left', 'pick', 'take', 'picked' ), true ) ? cbm_ring_step( $step, $q, $p ) : null;
 	$c = cbm_menu_now(); $m = (string) ( $q['m'] ?? 'main' ); if ( 'start' === $step || ! isset( $M['menus'][ $m ] ) ) $m = 'main'; $dry = isset( $GLOBALS['cbm_menu_try'] );
 	$ref = preg_match( '/^[a-z0-9]{1,12}\.[a-z0-9]{1,12}$/', (string) ( $q['b'] ?? '' ) ) ? (string) $q['b'] : ''; $it = $ref ? cbm_menu_item( $M, $ref ) : null; $sys = function ( $k ) use ( $M ) { return cbm_menu_play( cbm_menu_slot( $M, $k ) ); };
 	switch ( $step ) {
@@ -188,14 +188,63 @@ function cbm_menu_step( $step, $q, $p ) {
 	return null;
 }
 function cbm_menu_phone( $M, $id ) { $me = cbm_sms_e164( cb_ivr_opt( 'ring' ) ); return 'me' === $id || '' === (string) $id ? $me : ( $M['phones'][ $id ]['num'] ?? $me ); }
+function cbm_menu_tos( $x ) { return array_values( array_unique( array_merge( array( (string) ( $x['to'] ?? 'me' ) ?: 'me' ), array_map( 'strval', (array) ( $x['also'] ?? array() ) ) ) ) ); } // every phone it rings
 function cbm_menu_ring( $M, $x, $c, $p ) {
-	$ref = $x['m'] . '.' . $x['id']; $to = cbm_menu_phone( $M, $x['to'] ?? 'me' ); $q = array( 'b' => $ref ); $go = function ( $why ) use ( $q ) { return cb_ivr_go( 'message', $q + array( 'why' => $why ) ); };
+	$ref = $x['m'] . '.' . $x['id']; $q = array( 'b' => $ref ); $go = function ( $why ) use ( $q ) { return cb_ivr_go( 'message', $q + array( 'why' => $why ) ); }; $try = $GLOBALS['cbm_menu_try'] ?? '';
 	if ( $c['quiet'] ) return $go( 'quiet' ); // before everything else: nothing rings on Shabbat and Yom Tov
-	if ( ! $to || ( ! empty( $p['ForwardedFrom'] ) && cbm_call_tail( $p['ForwardedFrom'] ) === cbm_call_tail( $to ) ) ) return cb_ivr_go( 'message', $q ); // forwarded from the phone we would ring: it would loop
-	$u = ! empty( $x['urgent'] ) && apply_filters( 'cb_ivr_urgent', false ); if ( $c['shut'] && ! $u ) return $go( $c['shut'] );
-	if ( ! isset( $GLOBALS['cbm_menu_try'] ) ) do_action( 'cb_ivr_ringing', (string) ( $p['From'] ?? '' ), $x['name'] );
-	$say = cbm_menu_play( cbm_menu_slot( $M, 'hold' ) ) . ( cbm_rec_tell() ? cbm_menu_say( 'This call may be recorded.' ) : '' ); $line = cbm_sms_e164( cbm_sms_cred()['TWILIO_PHONE_NUMBER'] ?? '' ) ?: (string) ( $p['To'] ?? '' );
-	return $say . '<Dial timeout="' . min( 60, max( 10, (int) ( $x['secs'] ?? 25 ) ) ) . '" timeLimit="7200" callerId="' . cb_ivr_x( $line ) . '" action="' . cb_ivr_x( cb_ivr_url( 'after', $q ) ) . '"><Number' . ( empty( $x['direct'] ) ? ' url="' . cb_ivr_x( cb_ivr_url( 'whisper', $q ) ) . '"' : '' ) . '>' . cb_ivr_x( $to ) . '</Number></Dial>';
+	$to = array_values( array_unique( array_filter( array_map( function ( $id ) use ( $M ) { return cbm_menu_phone( $M, $id ); }, cbm_menu_tos( $x ) ) ) ) );
+	if ( ! empty( $p['ForwardedFrom'] ) ) $to = array_values( array_filter( $to, function ( $n ) use ( $p ) { return cbm_call_tail( $p['ForwardedFrom'] ) !== cbm_call_tail( $n ); } ) ); if ( ! $to ) return cb_ivr_go( 'message', $q ); // forwarded from the phone we would ring: it would loop
+	$u = ! empty( $x['urgent'] ) && apply_filters( 'cb_ivr_urgent', false ); if ( $c['shut'] && 'paused' !== $c['shut'] && ! $u ) return $go( $c['shut'] );
+	$secs = min( 60, max( 10, (int) ( $x['secs'] ?? 25 ) ) ); $say = cbm_menu_play( cbm_menu_slot( $M, 'hold' ) ) . ( cbm_rec_tell() ? cbm_menu_say( 'This call may be recorded.' ) : '' );
+	if ( ( ! $try || 'now' === $try ) && ( cbm_pause_until( $ref ) || ( ! $u && cbm_pause_until() ) ) ) return $say . cbm_ring_sound( $secs ) . $go( 'missed' ); // paused: the caller hears it ring, no phone does
+	if ( ! $try ) do_action( 'cb_ivr_ringing', (string) ( $p['From'] ?? '' ), $x['name'] );
+	$line = cbm_sms_e164( cbm_sms_cred()['TWILIO_PHONE_NUMBER'] ?? '' ) ?: (string) ( $p['To'] ?? '' );
+	if ( ! $try && count( $to ) > 1 && $h = cbm_ring_many( $to, (string) ( $p['CallSid'] ?? '' ), $ref, $secs, ! empty( $x['direct'] ), $line ) ) return $say . $h;
+	return $say . '<Dial timeout="' . $secs . '" timeLimit="7200" callerId="' . cb_ivr_x( $line ) . '" action="' . cb_ivr_x( cb_ivr_url( 'after', $q ) ) . '">' . implode( '', array_map( function ( $n ) use ( $x, $q ) { return '<Number' . ( empty( $x['direct'] ) ? ' url="' . cb_ivr_x( cb_ivr_url( 'whisper', $q ) ) . '"' : '' ) . '>' . cb_ivr_x( $n ) . '</Number>'; }, $try ? $to : array( $to[0] ) ) ) . '</Dial>';
+}
+
+/* ---------- the sound of ringing, and several phones at once ----------
+ * Twilio stops the other phones as soon as one is picked up, also when that is only its voicemail (measured 2026-12-30). So every phone gets a call of its own and
+ * the caller waits in a queue that sounds like ringing; whoever presses 1 first gets the caller, and then the other phones stop. */
+function cbm_ring_id() { return md5( 'chabad line ringing' ); }
+function cbm_ring_file() { // one ring as in the United States and Canada: 440 and 480 Hz, 2 seconds on and 4 off
+	$f = cbm_menu_dir( 's' ) . '/' . cbm_ring_id() . '.wav'; if ( is_file( $f ) ) return true; $d = '';
+	for ( $i = 0; $i < 48000; $i++ ) { $e = $i < 16000 ? min( 1, $i / 80, ( 16000 - $i ) / 80 ) : 0; $d .= pack( 'v', ( (int) round( 3000 * $e * ( sin( 2 * M_PI * 440 * $i / 8000 ) + sin( 2 * M_PI * 480 * $i / 8000 ) ) ) ) & 0xffff ); }
+	$t = $f . '.' . wp_rand(); return false !== file_put_contents( $t, 'RIFF' . pack( 'V', 36 + strlen( $d ) ) . 'WAVEfmt ' . pack( 'VvvVVvv', 16, 1, 1, 8000, 16000, 2, 16 ) . 'data' . pack( 'V', strlen( $d ) ) . $d ) && rename( $t, $f );
+}
+function cbm_ring_sound( $secs ) { return cbm_ring_file() ? str_repeat( cbm_menu_snd( cbm_ring_id() ), max( 1, (int) round( $secs / 6 ) ) ) : '<Pause length="' . (int) $secs . '"/>'; }
+add_filter( 'cb_ivr_paused', function ( $x ) { try { return $x ?? cbm_ring_sound( 25 ); } catch ( Throwable $e ) { return $x; } } ); // the simple menu
+function cbm_ring_all( $f = null ) { if ( $f ) return cbm_class_do( 'cbm_ring', $f ); wp_cache_delete( 'cbm_ring', 'options' ); return (array) get_option( 'cbm_ring', array() ); }
+function cbm_ring_ok( $sid ) { return 1 === preg_match( '/^CA[0-9a-f]{32}$/', (string) $sid ); }
+/** Rings every phone by itself. '' = it could not be done, and one phone rings the usual way. */
+function cbm_ring_many( $to, $sid, $ref, $secs, $direct, $line ) {
+	if ( ! cbm_ring_ok( $sid ) ) return ''; $legs = array(); cbm_ring_file();
+	cbm_ring_all( function ( $l ) use ( $sid ) { foreach ( $l as $k => $x ) if ( time() - $x['at'] > 3 * HOUR_IN_SECONDS ) unset( $l[ $k ] ); $l[ $sid ] = array( 'at' => time(), 'legs' => array(), 'by' => '' ); return $l; } );
+	foreach ( $to as $n ) { $d = cbm_sms_api( 'POST', '/Calls.json', array( 'To' => $n, 'From' => $line, 'Url' => cb_ivr_url( 'pick', array( 'b' => $ref, 'c' => $sid ) + ( $direct ? array( 'd' => 1 ) : array() ) ), 'Timeout' => $secs, 'TimeLimit' => 7260 ), 5 ); if ( ! is_wp_error( $d ) && cbm_ring_ok( $d['sid'] ?? '' ) ) $legs[] = $d['sid']; }
+	if ( ! $legs ) return ''; cbm_ring_all( function ( $l ) use ( $sid, $legs ) { if ( isset( $l[ $sid ] ) ) $l[ $sid ]['legs'] = $legs; return $l; } );
+	return '<Enqueue waitUrl="' . cb_ivr_x( cb_ivr_url( 'ringing', array( 's' => $secs, 'c' => $sid ) ) ) . '" action="' . cb_ivr_x( cb_ivr_url( 'left', array( 'b' => $ref, 'c' => $sid ) ) ) . '">ring' . $sid . '</Enqueue>';
+}
+function cbm_ring_stop( $sid, $but = '' ) { foreach ( (array) ( cbm_ring_all()[ $sid ]['legs'] ?? array() ) as $k ) if ( $k !== $but ) cbm_sms_api( 'POST', "/Calls/$k.json", array( 'Status' => 'completed' ), 4 ); }
+function cbm_ring_step( $step, $q, $p ) {
+	$c = (string) ( $q['c'] ?? '' ); $me = (string) ( $p['CallSid'] ?? '' ); $ref = preg_match( '/^[a-z0-9]{1,12}\.[a-z0-9]{1,12}$/', (string) ( $q['b'] ?? '' ) ) ? (string) $q['b'] : ''; if ( ! cbm_ring_ok( $c ) ) return '<Hangup/>'; $a = array( 'b' => $ref, 'c' => $c );
+	if ( 'ringing' === $step ) { $x = cbm_ring_all()[ $c ] ?? null; $t = (int) ( $p['QueueTime'] ?? 0 ); return $t + 3 >= (int) ( $q['s'] ?? 25 ) && ( empty( $x['by'] ) || $t > 90 ) ? '<Leave/>' : cbm_ring_sound( 6 ); } // heard by the caller; someone who just pressed 1 is waited for
+	if ( 'left' === $step ) { // the caller is out of the queue: talked, hung up, or no one took it
+		if ( preg_match( '/^QU[0-9a-f]{32}$/', (string) ( $p['QueueSid'] ?? '' ) ) ) cbm_sms_api( 'DELETE', '/Queues/' . $p['QueueSid'] . '.json', null, 4 ); $r = (string) ( $p['QueueResult'] ?? '' );
+		if ( 0 === strpos( $r, 'bridg' ) ) return '<Hangup/>'; cbm_ring_stop( $c ); return 'hangup' === $r ? '' : cb_ivr_go( 'message', array( 'b' => $ref, 'why' => 'missed' ) );
+	}
+	$bye = cbm_menu_say( 'This call was already taken. Goodbye.' ) . '<Hangup/>'; $x = cbm_ring_all()[ $c ] ?? null; if ( ! $x ) return '<Hangup/>';
+	if ( 'pick' === $step && empty( $q['d'] ) ) { // heard only by the person who picks up; a voicemail does not press 1
+		if ( $x['by'] ) return $bye; $it = cbm_menu_item( cbm_menu(), $ref ); $s = 'Chabad phone line. ' . rtrim( $it['name'] ?? 'A call', '. ' ) . '. Press 1 to take the call.';
+		return '<Gather input="dtmf" numDigits="1" timeout="8" action="' . cb_ivr_x( cb_ivr_url( 'take', $a ) ) . '">' . cbm_menu_say( $s ) . cbm_menu_say( 'Press 1 to take the call.' ) . '</Gather><Hangup/>';
+	}
+	if ( 'pick' === $step || 'take' === $step ) {
+		if ( 'take' === $step && '1' !== (string) ( $p['Digits'] ?? '' ) ) return '<Hangup/>'; $won = false;
+		cbm_ring_all( function ( $l ) use ( $c, $me, &$won ) { if ( isset( $l[ $c ] ) && '' === $l[ $c ]['by'] ) { $l[ $c ]['by'] = $me; $won = true; } return $l; } ); if ( ! $won ) return $bye;
+		set_transient( 'cb_ivr_ok_' . md5( $c ), 1, 3 * HOUR_IN_SECONDS ); cbm_ring_stop( $c, $me ); try { apply_filters( 'cb_ivr_answer', null, 'accept', array(), array( 'Digits' => '1', 'ParentCallSid' => $c, 'CallSid' => $me ) ); } catch ( Throwable $e ) {} // the same as when one phone took it: Recents, recording
+		return '<Dial timeout="8" timeLimit="7200" action="' . cb_ivr_x( cb_ivr_url( 'picked', $a ) ) . '"><Queue>ring' . $c . '</Queue></Dial>';
+	}
+	if ( 'picked' === $step ) { $s = (int) ( $p['DialCallDuration'] ?? 0 ); if ( $s > 0 ) { global $wpdb; $wpdb->update( cbm_sms_table(), array( 'status' => 'done', 'error' => $s ), array( 'sid' => $c, 'dir' => 'cin' ) ); return '<Hangup/>'; } return cbm_menu_say( 'The caller hung up. Goodbye.' ) . '<Hangup/>'; }
+	return '<Hangup/>';
 }
 /** Did the caller want a person? For the text back after a missed call (line.php). */
 function cbm_menu_wants( $step, $q, $p ) {
@@ -217,7 +266,7 @@ function cbm_menu_make( $texts, $sec = 280 ) { if ( ! cbl_prog( 'voice' ) ) retu
 }
 /** Every sentence that callers can hear today. */
 function cbm_menu_texts() {
-	$M = cbm_menu(); $o = array( 'If anyone is in danger, please hang up and call 9 1 1.', 'Press 1 to take the call.', 'A class is going on now. To join, press ' . ( cbm_menu_class_key() ?: 'the pound key' ) . '.' ); $add = function ( $l, $x = null ) use ( &$o ) { foreach ( (array) $l as $p ) if ( isset( $p['t'] ) ) $o[] = cbm_menu_words( $p['t'], $x ); };
+	$M = cbm_menu(); $o = array( 'If anyone is in danger, please hang up and call 9 1 1.', 'Press 1 to take the call.', 'This call was already taken. Goodbye.', 'The caller hung up. Goodbye.', 'A class is going on now. To join, press ' . ( cbm_menu_class_key() ?: 'the pound key' ) . '.' ); $add = function ( $l, $x = null ) use ( &$o ) { foreach ( (array) $l as $p ) if ( isset( $p['t'] ) ) $o[] = cbm_menu_words( $p['t'], $x ); };
 	foreach ( array_keys( cbm_menu_sys() ) as $k ) { $add( cbm_menu_slot( $M, $k ) ); }
 	foreach ( array( 'after Shabbos', 'after the holiday' ) as $w ) foreach ( cbm_menu_slot( $M, 'vmshab' ) as $p ) if ( isset( $p['t'] ) ) $o[] = cbm_menu_words( str_replace( '{after}', $w, $p['t'] ) );
 	foreach ( $M['ann'] as $x ) $add( $x['snd'], $x );
@@ -257,7 +306,7 @@ function cbm_menu_state() {
 	$hits = array(); $from = $c['n']->modify( '-30 days' )->format( 'Y-m-d' ); foreach ( (array) get_option( 'cbm_menu_hits', array() ) as $r => $l ) { $n = 0; foreach ( $l as $d => $v ) if ( $d > $from ) $n += $v; if ( $n ) $hits[ $r ] = $n; }
 	$old = (array) get_option( 'cbm_menu_old', array() ); $h = array(); foreach ( array_reverse( $old, true ) as $x ) $h[] = array( 'id' => $x['id'], 'at' => $x['at'], 'w' => $x['w'] ); $o = cbm_line(); $w = array(); foreach ( array( 'times', 'ends', 'after', 'zmanim', 'parsha', 'class', 'today' ) as $k ) $w[ $k ] = cbm_menu_words( '{' . $k . '}' );
 	return array( 'prog' => array( 'voice' => cbl_prog( 'voice' ), 'snd' => cbl_prog( 'snd' ), 'hear' => cbl_prog( 'hear' ) ), 'on' => (int) $M['on'], 'menus' => (object) $M['menus'], 'ann' => array_map( function ( $x ) use ( $c ) { return $x + array( 'now' => cbm_menu_ann_on( $x, $c['n'] ) ); }, $M['ann'] ), 'phones' => (object) ( array( 'me' => array( 'name' => ucfirst( cbl( 'owner' ) ) . '’s phone', 'num' => cbm_menu_phone( $M, 'me' ) ) ) + $M['phones'] ), 'sys' => $sys, 'hello' => (int) $M['hello'],
-		'snd' => (object) $snd, 'base' => cbl_snd_url( 's/' ), 'now' => array( 'quiet' => $c['quiet'], 'shut' => $c['shut'], 'ends' => $w['ends'] ), 'live' => $w, 'hits' => (object) $hits, 'old' => array_slice( $h, 0, 30 ), 'cut' => (object) (array) get_option( 'cbm_menu_cut', array() ), 'hours' => array( 'on' => (int) $o['hours'], 'from' => $o['from'], 'to' => $o['to'], 'days' => $o['days'] ), 'class' => (int) $o['class'] );
+		'snd' => (object) $snd, 'base' => cbl_snd_url( 's/' ), 'now' => array( 'quiet' => $c['quiet'], 'shut' => $c['shut'], 'ends' => $w['ends'] ), 'live' => $w, 'hits' => (object) $hits, 'old' => array_slice( $h, 0, 30 ), 'cut' => (object) (array) get_option( 'cbm_menu_cut', array() ), 'hours' => array( 'on' => (int) $o['hours'], 'from' => $o['from'], 'to' => $o['to'], 'days' => $o['days'] ), 'class' => (int) $o['class'], 'pauses' => cbm_pause_list(), 'urgent' => (int) $o['urgent'] );
 }
 function cbm_menu_pieces( $l ) {
 	if ( ! is_array( $l ) || count( $l ) > 8 ) throw new Exception( 'At most 8 pieces.' ); $o = array(); $s = cbm_menu_snds();
@@ -279,11 +328,13 @@ function cbm_menu_patch( &$x, $v, $M ) { // only known fields, each one checked
 		elseif ( 'name' === $k ) $x['name'] = cbm_menu_text( $a, 60, 'it' );
 		elseif ( 'do' === $k ) { if ( ! in_array( $a, array( 'ring', 'say', 'menu', 'vm', 'class', 'again', 'main' ), true ) ) throw new Exception( 'This is not possible.' ); $x['do'] = $a; }
 		elseif ( 'to' === $k ) { if ( 'me' !== $a && ! isset( $M['phones'][ $a ] ) ) throw new Exception( 'This phone was not found.' ); $x['to'] = (string) $a; }
+		elseif ( 'also' === $k ) { $a = array_values( array_unique( array_map( 'strval', (array) $a ) ) ); foreach ( $a as $z ) if ( 'me' !== $z && ! isset( $M['phones'][ $z ] ) ) throw new Exception( 'This phone was not found.' ); if ( count( $a ) > 5 ) throw new Exception( 'At most 6 phones ring at once.' ); $x['also'] = $a; }
 		elseif ( 'menu' === $k ) { if ( 'main' === $a || ! isset( $M['menus'][ $a ] ) ) throw new Exception( 'This menu was not found.' ); $x['menu'] = (string) $a; }
 		elseif ( 'secs' === $k ) $x['secs'] = min( 60, max( 10, (int) $a ) );
 		elseif ( 'from' === $k || 'to2' === $k ) { if ( '' !== $a && ! preg_match( '/^\d{4}-\d\d-\d\d$/', (string) $a ) ) throw new Exception( 'Please check the date.' ); $x[ $k ] = (string) $a; }
 		else throw new Exception( 'This is not possible.' );
 	}
+	if ( ! empty( $x['also'] ) ) $x['also'] = array_values( array_diff( $x['also'], array( (string) ( $x['to'] ?? 'me' ) ) ) );
 	if ( ! empty( $x['from'] ) && ! empty( $x['to2'] ) && $x['from'] > $x['to2'] ) throw new Exception( 'The last day is before the first day.' );
 	if ( 'menu' === ( $x['do'] ?? '' ) && empty( $x['menu'] ) ) throw new Exception( 'Choose a menu.' );
 }
@@ -350,7 +401,7 @@ function cbm_menu_r( WP_REST_Request $q ) {
 				case 'phone':
 					$n = cbm_menu_text( $v['name'] ?? '', 40, 'the phone' ); $p = cbm_sms_e164( $v['num'] ?? '' ); if ( ! cbm_call_ok( $p ) ) throw new Exception( 'Please check the number. It has to be in the United States or Canada.' ); if ( cbm_call_tail( $p ) === cbm_call_tail( cbm_sms_cred()['TWILIO_PHONE_NUMBER'] ?? '' ) ) throw new Exception( 'This is the Chabad number itself. Please use another phone.' );
 					if ( '' === $id ) { if ( count( $M['phones'] ) >= 20 ) throw new Exception( 'There are 20 phones, the limit.' ); $id = $new = 'p' . $rid(); } elseif ( ! isset( $M['phones'][ $id ] ) ) throw new Exception( 'This phone was not found.' ); $M['phones'][ $id ] = array( 'name' => $n, 'num' => $p ); break;
-				case 'phonex': foreach ( $M['menus'] as $y ) foreach ( $y['items'] as $x ) if ( $id === ( $x['to'] ?? '' ) ) throw new Exception( '“' . $x['name'] . '” rings this phone. Change that first.' ); unset( $M['phones'][ $id ] ); break;
+				case 'phonex': foreach ( $M['menus'] as $y ) foreach ( $y['items'] as $x ) if ( 'key' === $x['k'] && in_array( $id, cbm_menu_tos( $x ), true ) ) throw new Exception( '“' . $x['name'] . '” rings this phone. Change that first.' ); unset( $M['phones'][ $id ] ); break;
 				case 'cutuse': cbm_menu_cutuse( $M ); break;
 				default: throw new Exception( 'This could not be done.' );
 			}
@@ -378,7 +429,7 @@ function cbm_menu_tryit( $q ) {
 		$M = cbm_menu(); if ( empty( $M['on'] ) ) $M['on'] = 1; $x = cbm_menu_step( $step, $a, array( 'Digits' => (string) $q['d'], 'From' => '+17165550100', 'To' => '' ) ); if ( null === $x ) throw new Exception( 'Turn this menu on first.' );
 		$s = simplexml_load_string( '<r>' . $x . '</r>' ); $next = null; $walk = function ( $n ) use ( &$walk, &$o, &$next ) {
 			foreach ( $n->children() as $t => $c ) {
-				if ( 'Play' === $t ) $o[] = array( 'k' => 'play', 'u' => (string) $c ); elseif ( 'Say' === $t ) $o[] = array( 'k' => 'say', 't' => (string) $c ); elseif ( 'Record' === $t ) { $o[] = array( 'k' => 'rec' ); $next = false; return; } elseif ( 'Dial' === $t ) { $o[] = array( 'k' => 'ring', 'n' => cbm_sms_pretty( (string) $c->Number ), 'q' => cbm_menu_arg( (string) $c['action'] ) ); $next = false; return; } elseif ( 'Hangup' === $t ) { $o[] = array( 'k' => 'end' ); $next = false; return; }
+				if ( 'Play' === $t && basename( (string) $c, '.wav' ) === cbm_ring_id() ) { if ( 'tone' !== ( end( $o )['k'] ?? '' ) ) $o[] = array( 'k' => 'tone', 'u' => (string) $c ); } elseif ( 'Play' === $t ) $o[] = array( 'k' => 'play', 'u' => (string) $c ); elseif ( 'Say' === $t ) $o[] = array( 'k' => 'say', 't' => (string) $c ); elseif ( 'Record' === $t ) { $o[] = array( 'k' => 'rec' ); $next = false; return; } elseif ( 'Dial' === $t ) { $o[] = array( 'k' => 'ring', 'n' => implode( ', ', array_map( 'cbm_sms_pretty', array_map( 'strval', iterator_to_array( $c->Number, false ) ) ) ), 'q' => cbm_menu_arg( (string) $c['action'] ) ); $next = false; return; } elseif ( 'Hangup' === $t ) { $o[] = array( 'k' => 'end' ); $next = false; return; }
 				elseif ( 'Gather' === $t ) { $walk( $c ); $o[] = array( 'k' => 'wait', 'sec' => (int) $c['timeout'], 'q' => cbm_menu_arg( (string) $c['action'] ) ); } elseif ( 'Redirect' === $t ) { $next = cbm_menu_arg( (string) $c ); return; }
 				if ( false === $next ) return;
 			} }; $before = count( $o ); $walk( $s );

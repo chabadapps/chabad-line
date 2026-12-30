@@ -22,7 +22,7 @@ function cbm_line_shut( ?DateTimeImmutable $now = null ) {
 	if ( $o['from'] === $o['to'] ) return false;
 	return $o['from'] < $o['to'] ? ( $t < $o['from'] || $t >= $o['to'] ) : ( $t < $o['from'] && $t >= $o['to'] ); // the second: open past midnight
 }
-add_filter( 'cb_ivr_closed', function ( $x, $topic ) { try { return '9' === (string) $topic && cbm_line()['urgent'] ? false : ( cbm_line_paused() ? 'paused' : cbm_line_shut() ); } catch ( Throwable $e ) { return $x; } }, 10, 2 );
+add_filter( 'cb_ivr_closed', function ( $x, $topic ) { try { return '9' === (string) $topic && cbm_line()['urgent'] ? false : ( cbm_line_shut() ? true : ( cbm_line_paused() ? 'paused' : false ) ); } catch ( Throwable $e ) { return $x; } }, 10, 2 );
 add_filter( 'cb_ivr_urgent', function () { return (bool) cbm_line()['urgent']; } );
 
 /* ---------- blocked numbers ---------- */
@@ -131,7 +131,7 @@ add_action( 'cbm_sched_tick', 'cbm_line_crm_run', 100 ); // after the voicemail 
 /* ---------- Settings ---------- */
 function cbm_line_state() {
 	$o = cbm_line(); $n = cbm_sms_names( array_keys( cbm_line_list() ) ); $l = array(); foreach ( cbm_line_list() as $p => $at ) $l[] = array( 'peer' => $p, 'name' => $n[ $p ] ?? '', 'num' => cbm_sms_pretty( $p ) );
-	return array( 'team' => cbs_team(), 'teamon' => (int) $o['team'] ) + $o + array( 'ckey' => cbm_menu_class_key(), 'list' => $l, 'wait' => cbm_line_waiting(), 'ready' => cbm_sms_ready(), 'now' => cb_ivr_quiet() ? 'quiet' : ( cbm_line_paused() ? 'paused' : ( cbm_line_shut() ? 'shut' : 'open' ) ) );
+	return array( 'pause' => cbm_pause_until(), 'pauses' => cbm_pause_list(), 'team' => cbs_team(), 'teamon' => (int) $o['team'] ) + $o + array( 'ckey' => cbm_menu_class_key(), 'list' => $l, 'wait' => cbm_line_waiting(), 'ready' => cbm_sms_ready(), 'now' => cb_ivr_quiet() ? 'quiet' : ( cbm_line_paused() ? 'paused' : ( cbm_line_shut() ? 'shut' : 'open' ) ) );
 }
 function cbm_line_r_save( WP_REST_Request $req ) {
 	$k = (string) $req['k']; $v = trim( (string) $req['v'] ); $o = (array) get_option( 'cbm_line', array() ); $bad = new WP_Error( 'cbm', 'This could not be saved.', array( 'status' => 400 ) );
