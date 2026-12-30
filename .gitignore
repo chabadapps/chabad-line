@@ -1,0 +1,9 @@
+config.php
+data/*
+!data/.htaccess
+!data/index.html
+!data/check.txt
+tools/
+uploads/
+*.log
+__pycache__/
