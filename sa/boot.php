@@ -4,7 +4,7 @@
  * the WordPress-compatible layer, then the Chabad Line plugin folder (line) exactly as WordPress would.
  */
 defined( 'CBM_SA_DIR' ) || exit;
-define( 'CBM_SA_VER', '1.4.2' );
+define( 'CBM_SA_VER', '1.4.3' );
 define( 'CBM_SA_DB', '1' );
 
 if ( PHP_VERSION_ID < 80000 ) { http_response_code( 500 ); exit( 'Chabad Line needs PHP 8.0 or newer. This server has PHP ' . PHP_VERSION . '. Ask your host to switch this site to PHP 8.1 or newer.' ); }

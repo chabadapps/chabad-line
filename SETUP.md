@@ -7,7 +7,7 @@ You can do this yourself, or give this page to Claude Code on your server and sa
 3. **Open the address.** Fill in the form. It makes `config.php` and signs you in.
 4. **Setup, from top to bottom:**
    - *Your Chabad House*: the name, the phone that rings and the ZIP code for candle lighting. Without a ZIP code the phone is quiet from 2 PM on Friday until midnight after Shabbat.
-   - *Twilio*: the Account SID, the Auth Token and your number. The token is used once and not saved.
+   - *Twilio*: the Account SID, the Auth Token and your number. The token is kept encrypted, only to check Twilio’s signature. If you change it in Twilio, connect here again.
    - *Point your number here*: from then on calls and texts come to Chabad Line. You can go back with one button.
    - *Phone menu*: what each key does, to begin with. After that, change everything in the **Menu** tab of the app.
    - *Email*: where voicemails and the weekly email come from.
@@ -47,6 +47,7 @@ Phone companies only deliver texts from a registered number. Register it in the 
 
 ## Good to know
 
+- **Every call and text is checked for Twilio’s signature**, so no one can pretend to be a caller. It begins with the first real call or text. Coming from 1.4.2 or older? In Setup, connect your number once more, so that the token is there.
 - `php cron.php status` shows when the jobs last ran. `php cron.php password you@example.org` sets a new password.
 - Behind Cloudflare, add `define( 'CBL_CLOUDFLARE', true );` to `config.php`, so that wrong passwords are counted for each visitor.
 - Recording a call: in some states everyone on the call has to agree.

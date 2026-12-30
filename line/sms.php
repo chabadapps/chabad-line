@@ -127,7 +127,7 @@ function cbm_sms_take( $sid, $from, $body, $media, $at, $tell = true ) {
 /** A post from Twilio: the right key in the address and the right account number. */
 function cbm_sms_signed( $req ) {
 	$sid = (string) ( cbm_sms_cred()['TWILIO_ACCOUNT_SID'] ?? '' );
-	return $sid && hash_equals( cbm_sms_key(), (string) $req['key'] ) && hash_equals( $sid, (string) ( $req->get_body_params()['AccountSid'] ?? '' ) );
+	return $sid && hash_equals( cbm_sms_key(), (string) $req['key'] ) && hash_equals( $sid, (string) ( $req->get_body_params()['AccountSid'] ?? '' ) ) && ( ! function_exists( 'cb_ivr_signed' ) || cb_ivr_signed( $req ) );
 }
 
 add_action( 'rest_api_init', function () {

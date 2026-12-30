@@ -11,6 +11,22 @@ function cb_ivr_menu() { $m = get_option( 'cbl_menu' ); return is_array( $m ) ? 
 function cb_ivr_topics() { $o = array(); foreach ( cb_ivr_menu() as $k => $x ) $o[ (string) $k ] = $x['l']; return $o + array( '9' => 'Urgent', '0' => 'Message' ); }
 function cb_ivr_cred() { return cbl_twilio(); }
 
+/** What Twilio writes in X-Twilio-Signature: the whole address, then every field by name, signed with the Auth Token. */
+function cb_ivr_sig( $url, $p, $token ) { ksort( $p, SORT_STRING ); foreach ( $p as $k => $v ) $url .= $k . ( is_array( $v ) ? implode( '', $v ) : $v ); return base64_encode( hash_hmac( 'sha1', $url, $token, true ) ); }
+/**
+ * Is this post really from Twilio? The Auth Token from Setup has to prove itself first: until one signature matched, a wrong one is only written in the log, so a wrong token can never silence the phone.
+ * After that a wrong signature is refused, unless Twilio says that the token was changed there.
+ */
+function cb_ivr_signed( $r ) {
+	$c = cb_ivr_cred(); $t = (string) ( $c['TWILIO_AUTH_TOKEN'] ?? '' ); if ( '' === $t ) return true;
+	$u = ( 0 === strpos( home_url(), 'http://' ) ? 'http://' : 'https://' ) . (string) ( $_SERVER['HTTP_HOST'] ?? '' ) . wp_unslash( (string) ( $_SERVER['REQUEST_URI'] ?? '' ) ); $me = substr( hash( 'sha256', 'cb-ivr-sig|' . $t ), 0, 16 );
+	if ( hash_equals( cb_ivr_sig( $u, (array) $r->get_body_params(), $t ), (string) $r->get_header( 'x_twilio_signature' ) ) ) { if ( get_option( 'cb_ivr_sig' ) !== $me ) update_option( 'cb_ivr_sig', $me, true ); return true; }
+	$on = get_option( 'cb_ivr_sig' ) === $me; error_log( 'Phone line: a post without the right Twilio signature' . ( $on ? '' : ' (only watching)' ) ); if ( ! $on ) return true;
+	$ok = get_transient( 'cb_ivr_tok' );
+	if ( ! $ok ) { $x = wp_remote_get( 'https://api.twilio.com/2010-04-01/Accounts/' . $c['TWILIO_ACCOUNT_SID'] . '.json', array( 'timeout' => 5, 'headers' => array( 'Authorization' => 'Basic ' . base64_encode( $c['TWILIO_ACCOUNT_SID'] . ':' . $t ) ) ) ); $ok = 401 === (int) wp_remote_retrieve_response_code( $x ) ? 'old' : 'good'; set_transient( 'cb_ivr_tok', $ok, 60 ); if ( 'old' === $ok ) error_log( 'Phone line: the Twilio Auth Token was changed, please save the new one' ); }
+	return 'old' === $ok;
+}
+
 /** Shabbat or a Yom Tov day on which work is forbidden (outside Israel; Chol Hamoed is not included). */
 function cb_ivr_holy( DateTimeInterface $d ) {
 	if ( '6' === $d->format( 'w' ) ) return true;
@@ -125,7 +141,7 @@ add_action( 'rest_api_init', function () {
 		'methods'             => 'POST',
 		'permission_callback' => function ( $r ) {
 			$k = cb_ivr_opt( 'key' ); $p = $r->get_body_params(); $c = cb_ivr_cred();
-			return $k && hash_equals( $k, (string) $r->get_url_params()['key'] ) && ! empty( $c['TWILIO_ACCOUNT_SID'] ) && hash_equals( $c['TWILIO_ACCOUNT_SID'], (string) ( $p['AccountSid'] ?? '' ) );
+			return $k && hash_equals( $k, (string) $r->get_url_params()['key'] ) && ! empty( $c['TWILIO_ACCOUNT_SID'] ) && hash_equals( $c['TWILIO_ACCOUNT_SID'], (string) ( $p['AccountSid'] ?? '' ) ) && cb_ivr_signed( $r );
 		},
 		'callback'            => function ( $r ) {
 			$x = apply_filters( 'cb_ivr_answer', null, $r->get_url_params()['step'], $r->get_query_params(), $r->get_body_params() ); // a call started in Chabad Messages (line/calls.php)

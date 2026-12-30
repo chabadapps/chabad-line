@@ -19,6 +19,7 @@ See it with made-up people: https://www.chabadbuffalo.com/apps/line/
 - **Group texts**, **call lists** and a **minyan call**.
 - **Helpers** with their own sign-in.
 - One **summary after Shabbat** and a **weekly email with stats**.
+- **Checks Twilio’s signature** on every call and text, so no one can pretend to be a caller.
 - On Shabbat and Yom Tov nothing rings and no text goes out. Callers hear that you are closed and can leave a message.
 
 ![A donation by text](docs/give.jpg)
