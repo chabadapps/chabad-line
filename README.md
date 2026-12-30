@@ -10,14 +10,18 @@ See it with made-up people: https://www.chabadbuffalo.com/apps/line/
 
 - **Texts** with pictures, search, pinned people, texts for later and "after Shabbat", and automatic answers to common questions.
 - **Calls** from your Chabad number, over the internet or by regular phone. Recording, phone hours and blocking.
-- **A phone menu you control from the app**, in its own tab. Turn any number on or off, change one sentence by typing or recording it, open smaller menus, and ring one phone or several at once: whoever takes the call first gets it. Announcements start and stop by themselves, candle lighting times fill in by themselves, and you can try it all without calling.
+- **A phone menu you control from the app**, in its own tab. Turn any number on or off, change one sentence by typing or recording it, open smaller menus, and ring one phone or several at once: whoever takes the call first gets it. Announcements start and stop by themselves, or come back every year before a holiday, candle lighting times fill in by themselves, and you can try it all without calling.
 - **Pause calls**: every call or only one number of the menu, now, on a date or every week. The caller hears it ring as always and then your answering machine, and no phone rings on your side.
+- **Donations by text.** You ask, the person answers with an amount, and the card they saved is charged. Without a saved card, or when someone texts GIVE, they get a link to a secure Stripe page. Callers can also type a card on the keypad. Gifts are saved in CiviCRM.
+- **Saved replies**, a list of who **still needs an answer**, and an **activity page** for you and each helper.
 - **Voicemail as text** and **call notes** with a to-do list, both made on your own server.
 - **A class line**: people call and press # for a live or a recorded class.
 - **Group texts**, **call lists** and a **minyan call**.
 - **Helpers** with their own sign-in.
 - One **summary after Shabbat** and a **weekly email with stats**.
 - On Shabbat and Yom Tov nothing rings and no text goes out. Callers hear that you are closed and can leave a message.
+
+![A donation by text](docs/give.jpg)
 
 ![The Menu tab: what callers hear and where each number goes](docs/menu.jpg)
 
@@ -29,6 +33,7 @@ See it with made-up people: https://www.chabadbuffalo.com/apps/line/
 | --- | --- |
 | **Sign-in** | Its own, or the same username and password as your WordPress or Chabad Mail on that server |
 | **CiviCRM** | Optional, on any website. Brings names, call lists, birthdays and yahrzeits, and calls and texts are saved to it |
+| **Stripe** | Optional, for donations. Your own account, with its usual fee |
 | **Chabad Mail** | Not needed. If you are signed in to it on the same domain, Chabad Line opens too |
 
 ## What you need
@@ -41,7 +46,7 @@ See it with made-up people: https://www.chabadbuffalo.com/apps/line/
 
 Download `chabad-line.zip` from [Releases](../../releases/latest) and follow [SETUP.md](SETUP.md).
 
-This version is new. At Chabad of Buffalo the same app runs as part of our website; this version that stands on its own was tested with made-up calls and texts, so try it with a new number before you move your main one. Setup has a button to go back.
+This version is new. At Chabad of Buffalo the same app runs as part of our website; this version that stands on its own was tested with made-up calls, texts and donations, so try it with a new number before you move your main one. Setup has a button to go back.
 
 Questions: apps@chabadbuffalo.com
 

@@ -442,8 +442,14 @@ body:has(.sms-live) .sms-toast { top: calc(12px + env(safe-area-inset-top)) !imp
 	.wd2 .ev > div { flex: 1 1 auto; min-width: 0; padding-top: 9px; } .wd2 .ev b { font-size: 15.5px; font-weight: 500; line-height: 22px; } .wd2 .ev p, .wd2 .ev p.full { margin: 4px 0 0; color: var(--ink); font-size: 16px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; } .wd2 .ev time { flex: 0 0 auto; padding-top: 10px; color: var(--mut); font-size: 14px; } .wd2 .ev .sms-pl { max-width: 440px; margin: 12px 0 2px; }
 	.wd2 .ai { margin: 10px 0; } .wd2 .his .sms-none { padding: 20px 4px; text-align: start; } .cbs .wd2 .all { margin-top: 14px; min-height: 44px; padding: 0 20px; border-radius: 22px; background: var(--start); color: var(--startt); font-weight: 500; }
 	@container (min-width: 760px) { .wd2 .g { grid-template: 'pr his' auto 'ls his' 1fr / 300px minmax(0, 1fr); } }
-	/* the keypad near the top, the names that match below it */
-	.sms-keys { padding-top: clamp(0px, calc((100vh - 700px) * .32), 120px); } .sms-hits { order: 5; margin-top: 14px; }
+	/* the dialer: the big page on the right; the names are the list on the left. Nothing moves while a number is typed */
+	.sms-side[data-tab=keys] { position: static; } .cbs [data-tab=keys] .sms-panel { display: flex; }
+	.sms-keys { --k: clamp(50px, 9.6vh, 86px); position: absolute; top: 12px; right: 12px; bottom: 12px; left: var(--sw); justify-content: safe center; padding: 16px 24px; border-radius: 20px; overflow: auto; } .cbs.sms-open .sms-keys, .sms-hits { display: none; }
+	.sms-num { flex: 0 0 auto; width: 100%; height: clamp(44px, 8vh, 64px); min-height: 0; line-height: clamp(44px, 8vh, 64px); font-size: clamp(30px, 5.4vh, 46px); text-align: center; text-overflow: ellipsis; } .sms-num:empty::before { content: 'Type a name or number'; color: var(--mut); font-size: clamp(18px, 3vh, 24px); letter-spacing: 0; }
+	.sms-kw { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; height: 36px; max-width: 100%; margin-bottom: clamp(4px, 2.4vh, 24px); } .sms-kw span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; color: var(--mut); } .sms-kw span:not(:empty) + button { margin-left: 14px; }
+	.sms-pad { flex: 0 0 auto; grid-template-columns: repeat(3, var(--k)); gap: clamp(6px, 1.6vh, 16px) clamp(16px, 3vh, 30px); width: auto; max-width: none; margin: 0; } .cbs .sms-pad button { width: var(--k); height: var(--k); border-radius: 50%; background: var(--inb); transition: background .12s; } .cbs .sms-pad button:hover { background: var(--pillon); } .cbs .sms-pad button:active { background: var(--sel); }
+	.sms-pad b { font-size: calc(var(--k) * .38); line-height: 1.1; } .sms-pad small { font-size: 10.5px; line-height: 12px; } .cbs .sms-pad .go { width: var(--k); height: var(--k); background: var(--green); } .cbs .sms-pad .go:hover { background: #1b9a4d; } .cbs .sms-pad [data-kx=text], .cbs .sms-pad [data-kx=del] { background: none; } .cbs .sms-pad [data-kx=text]:hover, .cbs .sms-pad [data-kx=del]:hover { background: var(--hov); } .sms-keys.abc [data-kx=text] { visibility: hidden; }
+	.sms-kr { position: relative; } .cbs .sms-kr .sms-row { padding-right: 60px; } .cbs .sms-kr.on .sms-row { background: var(--sel); } .cbs .sms-kc { position: absolute; top: 50%; right: 12px; width: 42px; height: 42px; margin-top: -21px; display: grid; place-items: center; border-radius: 50%; color: #13874a; } .cbs .sms-kc:hover { background: var(--panel); }
 	/* wide screens: a conversation stays together in the middle */
 	.sms-log { padding-left: max(24px, calc((100% - 1040px) / 2)); padding-right: max(24px, calc((100% - 1040px) / 2)); } .sms-body > .sms-in { width: calc(100% - 32px); max-width: 1040px; margin-left: auto; margin-right: auto; }
 	.sms-vp:not(.sms-hello) { flex: 1; min-height: 0; overflow: auto; padding: 44px 40px 56px; } .sms-vp .in { max-width: 760px; margin: 0 auto; }
@@ -453,11 +459,13 @@ body:has(.sms-live) .sms-toast { top: calc(12px + env(safe-area-inset-top)) !imp
 	.sms-vp .sms-acts { justify-content: flex-start; flex-wrap: wrap; margin: 0; } .sms-vp .sms-acts.two { margin-top: 18px; }
 }
 @media (min-width: 783px) and (prefers-color-scheme: dark) { .wd2 .ev.out:not(:has(p)) > i, .wd2 .ev.inc > i { color: #4cc983; } .wd2 .ev.miss > i { color: #ff8a80; } .wd2 .ev.vm > i, .wd2 .ev.in > i { color: #7fb4f8; } }
-@media (min-width: 1500px) { #cbs { grid-template-columns: 412px 1fr; } }
+#cbs { --sw: 372px; } @media (min-width: 1500px) { #cbs { --sw: 412px; grid-template-columns: 412px 1fr; } }
+.sms-kw { display: contents; } @media (max-width: 782px) { .sms-kw span { display: none; } }
+@media (min-width: 783px) { .sms-kw { display: flex; } } @media (min-width: 783px) and (prefers-color-scheme: dark) { .cbs .sms-kc { color: #4cc983; } }
 /* the menorah in front of the name, plain, as in the logo of the history site */
-.cbs .sms-top .sms-lgo { display: inline-block; flex: 0 0 auto; width: auto; height: 1.12em; aspect-ratio: 393.8 / 263.4; margin: 0 .4em 0 0; vertical-align: middle; position: relative; top: -.26em; fill: #871a39; }
-.cbs .sms-top .sms-big .sms-lgo { height: 1.08em; margin-right: .34em; }
-@media (min-width: 783px) { .cbs .sms-top .sms-lgo { height: 26px; margin-right: 11px; top: -5px; } .sms-top h1 { padding-left: 0; } }
+.cbs .sms-top .sms-lgo { display: inline-block; flex: 0 0 auto; width: auto; height: 1.12em; aspect-ratio: 393.8 / 263.4; margin: 0 .24em 0 0; vertical-align: middle; position: relative; top: -.26em; fill: #871a39; }
+.cbs .sms-top .sms-big .sms-lgo { height: 1.08em; margin-right: .2em; }
+@media (min-width: 783px) { .cbs .sms-top .sms-lgo { height: 26px; margin-right: 6px; top: -5px; } .sms-top h1 { padding-left: 0; } }
 @media (prefers-color-scheme: dark) { .cbs .sms-top .sms-lgo { fill: var(--brand); } }
 .cbs .sms-top h1:has(.sms-lgo), .cbs .sms-big b:has(.sms-lgo) { position: relative; top: 2px; }
 /* pause, several phones */
@@ -472,3 +480,16 @@ body:has(.sms-live) .sms-toast { top: calc(12px + env(safe-area-inset-top)) !imp
 .mn-ch4 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 14px; } .cbs .mn-ch4 button { min-height: 56px; padding: 0 12px; justify-content: center; text-align: center; border-radius: 28px; background: var(--mnb); color: var(--mnt); font-size: 16px; font-weight: 500; } .cbs .mn-ch4 button:active { filter: brightness(.95); }
 .cbs .sms-dlg .sms-op input[type=checkbox][name=ph] { flex: 0 0 auto; }
 .cbs .sms-side[data-tab=menu] .sms-ask.pz:not([hidden]) { display: none !important; } /* the Menu tab says it in its own row */
+/* Recents: a missed call with a voicemail */
+.sms-rw .vi { flex: 0 0 auto; display: inline-flex; margin-right: -8px; color: var(--mut); } .cbs .sms-rw .vi svg { width: 21px; height: 21px; } .sms-rw .vi.nw { color: #2f6fe4; } @media (prefers-color-scheme: dark) { .sms-rw .vi.nw { color: #7fb4f8; } }
+
+/* donations and activity: tiles, bars; the line about people who still wait, on top of Recents */
+.gv-t { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 0 0 18px; } .gv-t > div { padding: 16px 18px; border-radius: 22px; background: var(--inb); } .gv-t small { display: block; color: var(--mut); font-size: 14px; } .gv-t b { display: block; margin-top: 2px; font-size: 27px; font-weight: 600; line-height: 1.2; color: var(--ink); } .gv-t b + small { font-size: 13px; }
+.cbs .gv-r { cursor: default; } .cbs button.gv-r { cursor: pointer; } .gv-r > span { min-width: 0; overflow-wrap: anywhere; } .gv-r > strong { flex: 0 0 auto; font-size: 17px; font-weight: 600; } .gv-r.bad > strong { color: var(--mut); text-decoration: line-through; }
+.gv-b { display: flex; align-items: flex-end; gap: 3px; height: 110px; padding: 18px 20px 0; } .gv-b i { flex: 1 1 0; min-width: 2px; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; } .gv-b i::before { content: ''; height: calc(var(--t) * 1%); background: #7aa7f0; border-radius: 4px 4px 0 0; } .gv-b i::after { content: ''; height: calc(var(--c) * 1%); background: #2f6fe4; } .gv-b i.z::before { border-radius: 0; } .gv-b i.z::after { border-radius: 4px 4px 0 0; }
+.gv-k { display: flex; justify-content: space-between; gap: 12px; padding: 8px 20px 16px; color: var(--mut); font-size: 13px; } .gv-k span b { display: inline-block; width: 10px; height: 10px; margin: 0 5px 0 10px; border-radius: 3px; background: #2f6fe4; } .gv-k span b.t { background: #7aa7f0; }
+.cbs .gv-p { display: flex; gap: 8px; margin: 0 0 14px; } .cbs .gv-p button { min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--inb); color: var(--ink); font-size: 15px; } .cbs .gv-p button[aria-pressed=true] { background: #2f6fe4; color: #fff; }
+.cbs .sms-wt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin: 0 0 10px; padding: 8px 18px; border-radius: 20px; background: var(--inb); color: var(--ink); font-size: 15px; text-align: start; } .sms-wt span { flex: 1 1 auto; } .sms-wt b { font-weight: 600; } .cbs .sms-wt em { font-style: normal; color: var(--blue); font-weight: 600; }
+.sms-dlg .gv-c { margin: 0 0 14px; padding: 12px 16px; border-radius: 16px; background: var(--inb); font-size: 15px; } .sms-dlg .gv-c b { display: block; font-weight: 600; }
+.cbs .sms-dn1 { min-height: 40px; margin: 12px auto 2px; padding: 0 18px; border-radius: 20px; background: var(--pillon); color: var(--ink); font-size: 15px; font-weight: 600; } .sms-pop hr { height: 1px; margin: 6px 0; border: 0; background: rgba(128,128,128,.28); }
+.cbs .rp1 { cursor: default; gap: 6px; padding: 8px 8px 8px 20px; } .cbs .rp1 textarea { flex: 1 1 auto; min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid var(--mut); border-radius: 12px; background: none; color: var(--ink); font: inherit; font-size: 16px; line-height: 1.4; resize: vertical; } .cbs .sms-dlg textarea:focus, .cbs .rp1 textarea:focus { outline: 2px solid var(--blue); outline-offset: 1px; border-color: transparent; }

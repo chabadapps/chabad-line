@@ -136,7 +136,7 @@ add_action( 'cbm_sched_tick', 'cbm_line_due', 42 );
 
 /* ---------- a text comes in: automatic answers, minyan list ---------- */
 function cbm_line_norm( $s ) { return trim( preg_replace( '/\s+/u', ' ', preg_replace( '/[^\p{L}\p{N}\s]+/u', ' ', mb_strtolower( (string) $s ) ) ) ); }
-function cbm_line_reserved() { return array( 'stop', 'stopall', 'unsubscribe', 'cancel', 'end', 'quit', 'start', 'unstop', 'yes', 'no', 'help', 'info' ); }
+function cbm_line_reserved() { return array( 'stop', 'stopall', 'unsubscribe', 'cancel', 'end', 'quit', 'start', 'unstop', 'yes', 'no', 'help', 'info', 'give', 'donate', 'donation', 'ok' ); }
 function cbm_line_candles() { $t = cb_ivr_times(); return false !== strpos( $t, 'Chabad dot org' ) ? ( 'Candle lighting times: ' . cbl( 'site' ) ) : $t; }
 /** What to answer by itself: '' = nothing. */
 function cbm_line_reply( $peer, $body ) {
@@ -148,6 +148,7 @@ function cbm_line_reply( $peer, $body ) {
 add_action( 'cbm_sms_in', function ( $peer, $body, $at ) {
 	try {
 		if ( time() - strtotime( "$at UTC" ) > HOUR_IN_SECONDS || ! preg_match( '/^\+1\d{10}$/', $peer ) ) return;
+		if ( cbm_give_in( $peer, $body ) ) return; // a donation (give.php)
 		$r = cbm_line_reply( $peer, $body ); $k = 'cbm_auto_' . md5( $peer ); $c = (int) get_transient( $k );
 		if ( '' !== $r && $c < 5 && ! cb_ivr_quiet() && cbm_sms_ready() ) { set_transient( $k, $c + 1, DAY_IN_SECONDS ); cbm_line_post( $peer, cbm_line_text( $r ) ); }
 		$m = cbm_line_minyan(); if ( $m['call'] && isset( $m['call']['asked'][ $peer ] ) && empty( $m['call']['told'] ) && $m['yes'] >= $m['call']['need'] ) { $x = get_option( 'cbm_line_minyan' ); $x['call']['told'] = 1; update_option( 'cbm_line_minyan', $x, false ); cbm_push_notify( 'texts', 'You have your minyan', $m['yes'] . ' said yes.', '/#minyan', 'minyan', true ); }

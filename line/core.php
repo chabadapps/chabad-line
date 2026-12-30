@@ -22,6 +22,8 @@ function cbl_enc( $s ) { $n = random_bytes( 12 ); $c = openssl_encrypt( (string)
 function cbl_dec( $s ) { $b = base64_decode( (string) $s ); if ( strlen( (string) $b ) < 28 ) return ''; return (string) openssl_decrypt( substr( $b, 28 ), 'aes-256-gcm', hash( 'sha256', 'cbl|' . CBM_SA_KEY, true ), OPENSSL_RAW_DATA, substr( $b, 0, 12 ), substr( $b, 12, 16 ) ); }
 /** {TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET, TWILIO_PHONE_NUMBER}, saved by Setup */
 function cbl_twilio() { $o = json_decode( cbl_dec( get_option( 'cbl_twilio', '' ) ), true ); return is_array( $o ) ? $o : array(); }
+/** The secret or restricted key of Stripe, saved by Setup */
+function cbl_stripe() { return cbl_dec( get_option( 'cbl_stripe', '' ) ); }
 function cbl_phone_opt( $a ) { $o = get_option( 'cb_ivr', array() ); $o = $a + ( is_array( $o ) ? $o : array() ); if ( empty( $o['key'] ) ) $o['key'] = bin2hex( random_bytes( 16 ) ); update_option( 'cb_ivr', $o, true ); }
 
 /* ---------- the phone menu when nothing was changed in Setup ---------- */
@@ -65,4 +67,5 @@ function cbl_serve( $p ) {
 	if ( 0 === strpos( $p, '/snd/' ) ) cbl_snd_send( $p );
 	nocache_headers(); header( 'Cache-Control: no-store, no-cache, must-revalidate, max-age=0, private' ); header( 'X-Robots-Tag: noindex, nofollow' ); header( 'X-Frame-Options: DENY' ); header( 'Referrer-Policy: same-origin' );
 	if ( '/sw.js' === $p ) cbs_sw(); if ( '/manifest.webmanifest' === $p ) cbs_manifest(); if ( '/' === $p ) cbs_page();
+	if ( 0 === strpos( $p, '/give/' ) ) cbm_give_page( $p ); // the small donation page, open to everyone who got its link
 }

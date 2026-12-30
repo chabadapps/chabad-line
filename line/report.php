@@ -20,10 +20,32 @@ function cbm_rp_data( DateTimeImmutable $f, DateTimeImmutable $t ) {
 function cbm_rp_wait( DateTimeImmutable $f, DateTimeImmutable $t ) {
 	global $wpdb; $z = new DateTimeZone( 'UTC' ); $o = array(); $last = array(); $say = array( 'missed' => 'Missed call', 'voicemail' => 'Voicemail', 'received' => 'Text' );
 	foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT dir, peer, status, body, created_at FROM ' . cbm_sms_table() . " WHERE dir IN ('in','out','cin','cal') AND peer <> 'private' AND created_at >= %s ORDER BY created_at, id", $f->setTimezone( $z )->format( 'Y-m-d H:i:s' ) ), ARRAY_A ) as $x ) {
-		if ( in_array( $x['status'], array( 'blocked', 'calling' ), true ) ) continue; if ( 'in' === $x['dir'] && in_array( strtoupper( trim( $x['body'] ) ), array( 'STOP', 'START', 'YES', 'NO', 'HELP' ), true ) ) continue; $last[ $x['peer'] ] = $x; }
-	foreach ( $last as $p => $x ) if ( isset( $say[ $x['status'] ] ) && in_array( $x['dir'], array( 'in', 'cin' ), true ) && ! cbm_line_blocked( $p ) && ( $at = new DateTimeImmutable( $x['created_at'], $z ) ) < $t ) $o[] = array( cbm_ph_name( (string) $p ), $say[ $x['status'] ], $at->setTimezone( $f->getTimezone() )->format( 'l, g:i A' ) );
+		if ( in_array( $x['status'], array( 'blocked', 'calling' ), true ) ) continue; if ( 'in' === $x['dir'] && in_array( strtoupper( trim( $x['body'] ) ), array( 'STOP', 'START', 'YES', 'NO', 'HELP' ), true ) ) continue; $last[ $x['peer'] ] = $x; } $done = cbm_rp_done();
+	foreach ( $last as $p => $x ) if ( isset( $say[ $x['status'] ] ) && in_array( $x['dir'], array( 'in', 'cin' ), true ) && ( $done[ $p ] ?? 0 ) < strtotime( $x['created_at'] . ' UTC' ) && ! cbm_line_blocked( $p ) && ( $at = new DateTimeImmutable( $x['created_at'], $z ) ) < $t ) $o[] = array( cbm_ph_name( (string) $p ), $say[ $x['status'] ], $at->setTimezone( $f->getTimezone() )->format( 'l, g:i A' ) );
 	return $o;
 }
+/** Taken care of another way: {number: time}. Set with "Done" in Recents. */
+function cbm_rp_done() { return (array) get_option( 'cbm_wait_done', array() ); }
+/** Missed calls and voicemails nobody has answered since: {row: 1}, one for each person, the last 30 days. */
+function cbm_rp_open() {
+	global $wpdb; $o = array(); $last = array(); $done = cbm_rp_done();
+	foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT id, dir, peer, status, created_at FROM ' . cbm_sms_table() . " WHERE dir IN ('out','cin','cal') AND peer <> 'private' AND created_at >= %s ORDER BY created_at, id", gmdate( 'Y-m-d H:i:s', time() - 30 * DAY_IN_SECONDS ) ), ARRAY_A ) as $x ) if ( ! in_array( $x['status'], array( 'blocked', 'class' ), true ) ) $last[ $x['peer'] ] = $x;
+	foreach ( $last as $p => $x ) if ( 'cin' === $x['dir'] && in_array( $x['status'], array( 'missed', 'voicemail' ), true ) && ( $done[ $p ] ?? 0 ) < strtotime( $x['created_at'] . ' UTC' ) ) $o[ (int) $x['id'] ] = 1; return $o;
+}
+/** What was done in the last 7, 30 or 90 days, also by each helper. */
+function cbm_rp_r_act( WP_REST_Request $q ) {
+	$d = in_array( (int) $q['d'], array( 7, 30, 90 ), true ) ? (int) $q['d'] : 7; $t = cbm_line_now()->setTime( 0, 0 )->modify( '+1 day' ); $f = $t->modify( "-$d days" ); $c = cbm_rp_data( $f, $t ); $p = cbm_rp_data( $f->modify( "-$d days" ), $f ); $sum = function ( $r, $k ) { return array_sum( array_column( $r['days'], $k ) ); }; $tile = array(); global $wpdb; $z = new DateTimeZone( 'UTC' ); $a = $f->setTimezone( $z )->format( 'Y-m-d H:i:s' );
+	foreach ( array( 'in' => 'Calls in', 'out' => 'Calls out', 'tin' => 'Texts in', 'tout' => 'Texts out', 'miss' => 'Missed', 'vm' => 'Voicemails' ) as $k => $l ) $tile[] = array( $l, $sum( $c, $k ), $sum( $p, $k ) );
+	$who = array( '' => array( 0, 0, 0 ) ); foreach ( cbm_line()['team'] ? cbs_staff() : array() as $id => $x ) $who[ (string) $id ] = array( 0, 0, 0 );
+	foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT who, dir, COUNT(*) n, SUM( IF( dir = %s, error, 0 ) ) s FROM ' . cbm_sms_table() . " WHERE dir IN ('out','cal') AND created_at >= %s GROUP BY who, dir", 'cal', $a ), ARRAY_A ) as $x ) { $w = (string) $x['who']; $who[ $w ] = $who[ $w ] ?? array( 0, 0, 0 ); $who[ $w ][ 'cal' === $x['dir'] ? 0 : 1 ] = (int) $x['n']; if ( 'cal' === $x['dir'] ) $who[ $w ][2] = (int) $x['s']; }
+	$team = array(); foreach ( $who as $id => $x ) $team[] = array( 'name' => cbs_name( (string) $id ), 'calls' => $x[0], 'texts' => $x[1], 'min' => (int) round( $x[2] / 60 ) ); $top = array(); foreach ( array_slice( $c['who'], 0, 5, true ) as $k => $n ) if ( $n > 1 ) $top[] = array( 'peer' => (string) $k, 'name' => cbm_ph_name( (string) $k ), 'n' => $n );
+	$day = array(); foreach ( $c['days'] as $k => $x ) $day[] = array( $k, $x['in'] + $x['out'], $x['tin'] + $x['tout'] ); $g = null; if ( cbm_line()['give'] ) $g = $wpdb->get_row( $wpdb->prepare( 'SELECT COUNT(*) n, COALESCE( SUM(cents), 0 ) c FROM ' . cbm_give_t() . " WHERE st = 'paid' AND done >= %s", $a ), ARRAY_A );
+	return array( 'd' => $d, 'tiles' => $tile, 'talk' => (int) round( $c['talk'] / 60 ), 'people' => count( $c['who'] ), 'team' => $team, 'top' => $top, 'days' => $day, 'wait' => count( cbm_rp_open() ), 'gifts' => $g ? array( (int) $g['n'], cbm_give_money( (int) $g['c'] ) ) : null );
+}
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cbmail/v1', '/sms/activity', array( 'methods' => 'GET', 'permission_callback' => 'cbm_can', 'callback' => 'cbm_rp_r_act' ) );
+	register_rest_route( 'cbmail/v1', '/sms/done', array( 'methods' => 'POST', 'permission_callback' => 'cbs_can', 'callback' => function ( $q ) { $p = cbm_sms_e164( $q['peer'] ); if ( ! $p ) return cbm_line_bad( 'This number was not found.' ); $l = cbm_rp_done(); if ( '1' === (string) $q['on'] ) $l[ $p ] = time(); else unset( $l[ $p ] ); update_option( 'cbm_wait_done', array_filter( $l, function ( $t ) { return $t > time() - 60 * DAY_IN_SECONDS; } ), false ); return array( 'ok' => true ); } ) );
+} );
 function cbm_rp_cost( DateTimeImmutable $f, DateTimeImmutable $t ) { // what Twilio charged; null when it does not answer
 	$d = cbm_sms_api( 'GET', '/Usage/Records.json?Category=totalprice&StartDate=' . $f->format( 'Y-m-d' ) . '&EndDate=' . $t->modify( '-1 day' )->format( 'Y-m-d' ), null, 10 ); return is_wp_error( $d ) || ! isset( $d['usage_records'][0]['price'] ) ? null : (float) $d['usage_records'][0]['price'];
 }

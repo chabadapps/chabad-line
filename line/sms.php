@@ -8,7 +8,7 @@
  * Twilio login: cb_ivr_cred() in mu-plugin menu.php (file outside the web root). Table {prefix}cbm_sms.
  */
 if ( ! defined( 'ABSPATH' ) ) exit;
-require_once __DIR__ . '/calls.php'; require_once __DIR__ . '/phone.php'; require_once __DIR__ . '/voicemail-text.php'; require_once __DIR__ . '/book.php'; require_once __DIR__ . '/line.php'; require_once __DIR__ . '/record.php'; require_once __DIR__ . '/team.php'; require_once __DIR__ . '/notes.php'; require_once __DIR__ . '/calllist.php'; require_once __DIR__ . '/class.php'; require_once __DIR__ . '/report.php'; require_once __DIR__ . '/groups.php'; require_once __DIR__ . '/menu-tab.php'; // names from the phone's contacts
+require_once __DIR__ . '/calls.php'; require_once __DIR__ . '/phone.php'; require_once __DIR__ . '/voicemail-text.php'; require_once __DIR__ . '/book.php'; require_once __DIR__ . '/line.php'; require_once __DIR__ . '/record.php'; require_once __DIR__ . '/team.php'; require_once __DIR__ . '/notes.php'; require_once __DIR__ . '/calllist.php'; require_once __DIR__ . '/class.php'; require_once __DIR__ . '/report.php'; require_once __DIR__ . '/groups.php'; require_once __DIR__ . '/give.php'; require_once __DIR__ . '/menu-tab.php'; // names from the phone's contacts
 
 function cbm_sms_table() { global $wpdb; return $wpdb->prefix . 'cbm_sms'; }
 function cbm_sms_cred() { return function_exists( 'cbl_twilio' ) ? cbl_twilio() : array(); }

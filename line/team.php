@@ -48,6 +48,7 @@ function cbs_may( $q, $m ) {
 		case '/send': return ! $g && cbs_sees( cbm_sms_e164( $q['to'] ) );
 		case '/call': return ! $g && 'web' === $q['via'] && cbs_sees( cbm_sms_e164( $q['to'] ) );
 		case '/mark': if ( $g || ! in_array( $q['do'], array( 'read', 'unread' ), true ) ) return false; $l = array_filter( explode( ',', (string) $q['peers'] ) ); foreach ( $l as $p ) if ( 'all' === $p || ! cbs_sees( $p ) ) return false; return (bool) $l;
+		case '/done': return ! $g && cbs_sees( cbm_sms_e164( $q['peer'] ) );
 		case '/comment': if ( $q['del'] ) { global $wpdb; return ! $g && $m['id'] === $wpdb->get_var( $wpdb->prepare( 'SELECT who FROM ' . cbm_sms_table() . " WHERE id = %d AND dir = 'cmt'", (int) $q['del'] ) ) && cbs_sees( cbs_row_peer( $q['del'], "'cmt'" ) ); } return ! $g && cbs_sees( $q['peer'] );
 		case '/assign': return ! $g && cbs_sees( $q['peer'] ) && ( $m['all'] || in_array( (string) $q['to'], array( '', 'me' ), true ) );
 	}
@@ -143,7 +144,7 @@ function cbs_login( $user, $pw ) {
 }
 function cbs_logout() { $m = cbs_me(); if ( ! $m ) return; $l = (array) get_option( 'cbs_sessions', array() ); unset( $l[ $m['h'] ] ); update_option( 'cbs_sessions', $l, false ); cbs_set( '', 1 ); }
 /** What a helper's app gets to know: no settings, no blocked list, no reminders. */
-function cbs_staff_state() { $m = cbs_me(); return array( 'now' => cb_ivr_quiet() ? 'quiet' : 'open', 'pause' => 0, 'team' => $m['all'] ? array_map( function ( $x ) { return array( 'id' => $x['id'], 'name' => $x['name'] ); }, cbs_team() ) : array(), 'on' => 1 ); }
+function cbs_staff_state() { $m = cbs_me(); return array( 'now' => cb_ivr_quiet() ? 'quiet' : 'open', 'pause' => 0, 'replies' => cbm_line()['replies'], 'team' => $m['all'] ? array_map( function ( $x ) { return array( 'id' => $x['id'], 'name' => $x['name'] ); }, cbs_team() ) : array(), 'on' => 1 ); }
 
 add_action( 'rest_api_init', function () {
 	$r = function ( $p, $m, $cb, $can ) { register_rest_route( 'cbmail/v1', "/sms/$p", array( 'methods' => $m, 'callback' => $cb, 'permission_callback' => $can ) ); };

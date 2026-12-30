@@ -22,6 +22,15 @@ In Setup, *The same sign-in as your other apps*, give the folder of that WordPre
 
 It can be on another website. Turn on the AuthX extension there, let it accept an API key, and give your own contact an API key. Put the address and the key in Setup.
 
+## Donations
+
+1. In Stripe, open Developers, API keys, and make a restricted key with Checkout Sessions, Customers, PaymentIntents and PaymentMethods, all with write. Put it in Setup, under *Stripe, for donations*. It is kept encrypted.
+2. In the app, open Settings, Donations, and turn on *Donations by text*. Texts need a registered number, see below.
+3. To save gifts in CiviCRM, the person of the API key also needs permission to view and edit contributions.
+4. **A card by phone** is optional. In the Twilio Console, turn on PCI Mode (it can’t be turned off again for that account) and install the Stripe Pay Connector. Put the connector’s name in Settings, Donations, By phone. Twilio charges 15¢ for each card payment. Then choose *Take a donation* for a number in the Menu tab.
+
+A saved card is charged only when that person answers your text with an amount, and never by a phone call. More than $1,000 needs an OK first. Nothing is charged on Shabbat or Yom Tov. Try it first with a test key of Stripe (`rk_test_…`): no real card is charged.
+
 ## Voicemail as text, call notes and the menu’s voice
 
     bash programs/setup.sh            # voicemail as text
@@ -42,4 +51,4 @@ Phone companies only deliver texts from a registered number. Register it in the 
 - Behind Cloudflare, add `define( 'CBL_CLOUDFLARE', true );` to `config.php`, so that wrong passwords are counted for each visitor.
 - Recording a call: in some states everyone on the call has to agree.
 - Made `config.php` by hand? Open the address: it asks for the key in that file and then who signs in first.
-- To update: replace everything except `config.php` and `data/`. Coming from 1.1, your phone menu from Setup moves into the Menu tab. If you gave Setup a recording of your own, it keeps playing until you switch on the menu at the bottom of the Menu tab. To cut recordings into parts, run `bash programs/setup.sh` once more.
+- To update: replace everything except `config.php` and `data/`. Your settings, messages and menu stay. Coming from 1.1, your phone menu from Setup moves into the Menu tab. If you gave Setup a recording of your own, it keeps playing until you switch on the menu at the bottom of the Menu tab. To cut recordings into parts, run `bash programs/setup.sh` once more.

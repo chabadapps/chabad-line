@@ -82,8 +82,17 @@ function cbm_menu_now() {
 	if ( ! $q && ( ! $s || 'paused' === $s ) && array_filter( $a, function ( $x ) { return 'add' !== $x['mode']; } ) ) $s = 'rest';
 	return array( 'n' => $n, 'ymd' => $n->format( 'Y-m-d' ), 'quiet' => $q, 'shut' => $s, 'ann' => $a );
 }
+/** Jewish holidays for announcements that come back every year: [name, Hebrew month, day, how many days]. */
+function cbm_menu_hols() { return array( 'rosh' => array( 'Rosh Hashanah', 1, 1, 2 ), 'kippur' => array( 'Yom Kippur', 1, 10, 1 ), 'sukkos' => array( 'Sukkos', 1, 15, 9 ), 'chanukah' => array( 'Chanukah', 3, 25, 8 ), 'shvat' => array( 'Tu B’Shvat', 5, 15, 1 ), 'purim' => array( 'Purim', 7, 14, 1 ), 'pesach' => array( 'Passover', 8, 15, 8 ), 'omer' => array( 'Lag B’Omer', 9, 18, 1 ), 'shavuos' => array( 'Shavuos', 10, 6, 2 ) ); }
+/** From $hd days before the holiday until its last day. */
+function cbm_menu_hol_at( $h, $n ) { // [first day, last day] as day numbers, this time or the next
+	$x = cbm_menu_hols()[ $h ] ?? null; if ( ! $x || ! function_exists( 'jewishtojd' ) ) return null; $j = gregoriantojd( (int) $n->format( 'n' ), (int) $n->format( 'j' ), (int) $n->format( 'Y' ) ); $y = (int) explode( '/', jdtojewish( $j ) )[2];
+	foreach ( array( $y, $y + 1 ) as $z ) { $a = jewishtojd( $x[1], $x[2], $z ); if ( $a + $x[3] - 1 >= $j ) return array( $a, $a + $x[3] - 1, $j ); } return null;
+}
+function cbm_menu_hol_on( $h, $hd, $n ) { $a = cbm_menu_hol_at( $h, $n ); return $a && $a[2] >= $a[0] - $hd; }
+function cbm_menu_hol_list() { $o = array(); $n = cbm_line_now(); foreach ( cbm_menu_hols() as $k => $x ) if ( $a = cbm_menu_hol_at( $k, $n ) ) $o[] = array( 'k' => $k, 'n' => $x[0], 'd' => gmdate( 'Y-m-d', ( $a[0] - 2440588 ) * DAY_IN_SECONDS ) ); usort( $o, function ( $a, $b ) { return strcmp( $a['d'], $b['d'] ); } ); return $o; }
 function cbm_menu_ann_on( $x, DateTimeImmutable $n ) {
-	$t = $n->format( 'Y-m-d\TH:i' ); return ! empty( $x['on'] ) && ( empty( $x['from'] ) || $x['from'] <= $t ) && ( empty( $x['to'] ) || $x['to'] > $t ) && ( '' === (string) ( $x['days'] ?? '' ) || false !== strpos( $x['days'], $n->format( 'w' ) ) );
+	if ( ! empty( $x['hol'] ) ) return ! empty( $x['on'] ) && cbm_menu_hol_on( $x['hol'], (int) ( $x['hd'] ?? 7 ), $n ); $t = $n->format( 'Y-m-d\TH:i' ); return ! empty( $x['on'] ) && ( empty( $x['from'] ) || $x['from'] <= $t ) && ( empty( $x['to'] ) || $x['to'] > $t ) && ( '' === (string) ( $x['days'] ?? '' ) || false !== strpos( $x['days'], $n->format( 'w' ) ) );
 }
 /** Words that change by themselves, from the times on the website. */
 function cbm_menu_words( $t, $x = null ) {
@@ -163,6 +172,7 @@ function cbm_menu_step( $step, $q, $p ) {
 			$ref = "$m.{$x['id']}"; if ( ! $dry ) cbm_menu_hit( $ref ); $msg = cbm_menu_play( $x['msg'] ?? array() );
 			switch ( $x['do'] ) {
 				case 'ring': return $msg . cbm_menu_ring( $M, $x, $c, $p );
+				case 'give': $g = cbm_give_ivr( $m, $p ); if ( '' !== $g ) return $msg . $g; // donations (give.php); when they are off or it is Shabbat, the information plays
 				case 'say': return cbm_menu_gather( $msg . ( ! empty( $x['talk'] ) && ! $c['quiet'] ? $sys( 'a1' ) : '' ) . $sys( 'a0' ) . $sys( 'aback' ), $m, 8, $ref ) . cb_ivr_go( 'message', array( 'b' => $ref ) );
 				case 'menu': return isset( $M['menus'][ $x['menu'] ?? '' ] ) ? $msg . cbm_menu_goto( $x['menu'], 0 ) : $sys( 'wrong' ) . cbm_menu_goto( $m );
 				case 'vm': return $msg . cb_ivr_go( 'message', array( 'b' => $ref ) );
@@ -248,7 +258,7 @@ function cbm_ring_step( $step, $q, $p ) {
 }
 /** Did the caller want a person? For the text back after a missed call (line.php). */
 function cbm_menu_wants( $step, $q, $p ) {
-	$M = cbm_menu(); if ( 'message' === $step ) { $x = cbm_menu_item( $M, $q['b'] ?? '' ); return ! empty( $q['why'] ) || ! $x || 'say' !== $x['do']; } if ( 'key' !== $step ) return false; $k = (string) ( $p['Digits'] ?? '' );
+	$M = cbm_menu(); if ( 'message' === $step ) { $x = cbm_menu_item( $M, $q['b'] ?? '' ); return ! empty( $q['why'] ) || ! $x || ! in_array( $x['do'], array( 'say', 'give' ), true ); } if ( 'key' !== $step ) return false; $k = (string) ( $p['Digits'] ?? '' );
 	if ( ! empty( $q['one'] ) && in_array( $k, array( '0', '1' ), true ) ) return true; $x = cbm_menu_key( $M, (string) ( $q['m'] ?? 'main' ), $k, cbm_line_now()->format( 'Y-m-d' ) ); return $x && in_array( $x['do'], array( 'ring', 'vm' ), true );
 }
 function cbm_menu_hit( $ref ) {
@@ -305,7 +315,7 @@ function cbm_menu_state() {
 	$sys = array(); foreach ( cbm_menu_sys() as $k => $x ) $sys[ $k ] = array( 'l' => $x[0], 'w' => $x[1], 'snd' => cbm_menu_slot( $M, $k ), 'own' => isset( $M['sys'][ $k ] ) );
 	$hits = array(); $from = $c['n']->modify( '-30 days' )->format( 'Y-m-d' ); foreach ( (array) get_option( 'cbm_menu_hits', array() ) as $r => $l ) { $n = 0; foreach ( $l as $d => $v ) if ( $d > $from ) $n += $v; if ( $n ) $hits[ $r ] = $n; }
 	$old = (array) get_option( 'cbm_menu_old', array() ); $h = array(); foreach ( array_reverse( $old, true ) as $x ) $h[] = array( 'id' => $x['id'], 'at' => $x['at'], 'w' => $x['w'] ); $o = cbm_line(); $w = array(); foreach ( array( 'times', 'ends', 'after', 'zmanim', 'parsha', 'class', 'today' ) as $k ) $w[ $k ] = cbm_menu_words( '{' . $k . '}' );
-	return array( 'prog' => array( 'voice' => cbl_prog( 'voice' ), 'snd' => cbl_prog( 'snd' ), 'hear' => cbl_prog( 'hear' ) ), 'on' => (int) $M['on'], 'menus' => (object) $M['menus'], 'ann' => array_map( function ( $x ) use ( $c ) { return $x + array( 'now' => cbm_menu_ann_on( $x, $c['n'] ) ); }, $M['ann'] ), 'phones' => (object) ( array( 'me' => array( 'name' => ucfirst( cbl( 'owner' ) ) . '’s phone', 'num' => cbm_menu_phone( $M, 'me' ) ) ) + $M['phones'] ), 'sys' => $sys, 'hello' => (int) $M['hello'],
+	return array( 'prog' => array( 'voice' => cbl_prog( 'voice' ), 'snd' => cbl_prog( 'snd' ), 'hear' => cbl_prog( 'hear' ) ), 'on' => (int) $M['on'], 'hols' => cbm_menu_hol_list(), 'menus' => (object) $M['menus'], 'ann' => array_map( function ( $x ) use ( $c ) { return $x + array( 'now' => cbm_menu_ann_on( $x, $c['n'] ) ); }, $M['ann'] ), 'phones' => (object) ( array( 'me' => array( 'name' => ucfirst( cbl( 'owner' ) ) . '’s phone', 'num' => cbm_menu_phone( $M, 'me' ) ) ) + $M['phones'] ), 'sys' => $sys, 'hello' => (int) $M['hello'],
 		'snd' => (object) $snd, 'base' => cbl_snd_url( 's/' ), 'now' => array( 'quiet' => $c['quiet'], 'shut' => $c['shut'], 'ends' => $w['ends'] ), 'live' => $w, 'hits' => (object) $hits, 'old' => array_slice( $h, 0, 30 ), 'cut' => (object) (array) get_option( 'cbm_menu_cut', array() ), 'hours' => array( 'on' => (int) $o['hours'], 'from' => $o['from'], 'to' => $o['to'], 'days' => $o['days'] ), 'class' => (int) $o['class'], 'pauses' => cbm_pause_list(), 'urgent' => (int) $o['urgent'] );
 }
 function cbm_menu_pieces( $l ) {
@@ -326,7 +336,7 @@ function cbm_menu_patch( &$x, $v, $M ) { // only known fields, each one checked
 		if ( in_array( $k, $b, true ) ) $x[ $k ] = $a ? 1 : 0;
 		elseif ( in_array( $k, array( 'snd', 'aft', 'msg', 'vm' ), true ) ) $x[ $k ] = cbm_menu_pieces( $a );
 		elseif ( 'name' === $k ) $x['name'] = cbm_menu_text( $a, 60, 'it' );
-		elseif ( 'do' === $k ) { if ( ! in_array( $a, array( 'ring', 'say', 'menu', 'vm', 'class', 'again', 'main' ), true ) ) throw new Exception( 'This is not possible.' ); $x['do'] = $a; }
+		elseif ( 'do' === $k ) { if ( ! in_array( $a, array( 'ring', 'say', 'menu', 'vm', 'class', 'again', 'main', 'give' ), true ) ) throw new Exception( 'This is not possible.' ); $x['do'] = $a; }
 		elseif ( 'to' === $k ) { if ( 'me' !== $a && ! isset( $M['phones'][ $a ] ) ) throw new Exception( 'This phone was not found.' ); $x['to'] = (string) $a; }
 		elseif ( 'also' === $k ) { $a = array_values( array_unique( array_map( 'strval', (array) $a ) ) ); foreach ( $a as $z ) if ( 'me' !== $z && ! isset( $M['phones'][ $z ] ) ) throw new Exception( 'This phone was not found.' ); if ( count( $a ) > 5 ) throw new Exception( 'At most 6 phones ring at once.' ); $x['also'] = $a; }
 		elseif ( 'menu' === $k ) { if ( 'main' === $a || ! isset( $M['menus'][ $a ] ) ) throw new Exception( 'This menu was not found.' ); $x['menu'] = (string) $a; }
@@ -346,11 +356,12 @@ function cbm_menu_ann( $a, $v ) {
 	foreach ( (array) $v as $k => $x ) {
 		if ( 'on' === $k ) $a['on'] = $x ? 1 : 0; elseif ( 'name' === $k ) $a['name'] = cbm_menu_text( $x, 60, 'the announcement' ); elseif ( 'snd' === $k ) $a['snd'] = cbm_menu_pieces( $x );
 		elseif ( 'mode' === $k ) { if ( ! in_array( $x, array( 'add', 'rest', 'only' ), true ) ) throw new Exception( 'This is not possible.' ); $a['mode'] = $x; } elseif ( 'pos' === $k ) $a['pos'] = min( 2, max( 0, (int) $x ) );
+		elseif ( 'hol' === $k ) { if ( '' !== $x && ! isset( cbm_menu_hols()[ $x ] ) ) throw new Exception( 'This is not possible.' ); $a['hol'] = (string) $x; } elseif ( 'hd' === $k ) $a['hd'] = min( 30, max( 0, (int) $x ) );
 		elseif ( 'days' === $k ) { if ( ! preg_match( '/^0?1?2?3?4?5?6?$/', (string) $x ) ) throw new Exception( 'Please check the days.' ); $a['days'] = '0123456' === $x ? '' : (string) $x; }
 		elseif ( 'from' === $k || 'to' === $k ) { if ( '' !== $x && ! preg_match( '/^\d{4}-\d\d-\d\dT\d\d:\d\d$/', (string) $x ) ) throw new Exception( 'Please check the date and time.' ); $a[ $k ] = (string) $x; } else throw new Exception( 'This is not possible.' );
 	}
 	$a += array( 'on' => 1, 'mode' => 'add', 'pos' => 1, 'days' => '', 'from' => '', 'to' => '', 'snd' => array() ); if ( empty( $a['name'] ) ) throw new Exception( 'Please give the announcement a name.' ); if ( ! $a['snd'] ) throw new Exception( 'Type or record what callers should hear.' );
-	$t = implode( ' ', array_column( $a['snd'], 't' ) ); if ( ( false !== strpos( $t, '{from}' ) && '' === $a['from'] ) || ( false !== strpos( $t, '{to}' ) && '' === $a['to'] ) ) throw new Exception( 'The words say when it begins or ends. Please choose those times.' );
+	if ( ! empty( $a['hol'] ) ) { $a['from'] = $a['to'] = $a['days'] = ''; } $t = implode( ' ', array_column( $a['snd'], 't' ) ); if ( ( false !== strpos( $t, '{from}' ) && '' === $a['from'] ) || ( false !== strpos( $t, '{to}' ) && '' === $a['to'] ) ) throw new Exception( 'The words say when it begins or ends. Please choose those times.' );
 	if ( $a['from'] && $a['to'] && $a['from'] >= $a['to'] ) throw new Exception( 'It ends before it begins. Please check the times.' ); return $a;
 }
 function cbm_menu_r( WP_REST_Request $q ) {
@@ -425,7 +436,7 @@ function cbm_menu_cutuse( &$M ) {
 function cbm_menu_tryit( $q ) {
 	$as = (string) $q['as']; $GLOBALS['cbm_menu_try'] = in_array( $as, array( 'weekday', 'shabbat', 'yomtov', 'closed' ), true ) ? $as : 'now'; $step = (string) $q['step'] ?: 'start'; $a = json_decode( (string) $q['q'], true ); $a = is_array( $a ) ? array_map( 'strval', array_filter( $a, 'is_scalar' ) ) : array(); $o = array(); $tw = '';
 	for ( $i = 0; $i < 4; $i++ ) {
-		if ( ! in_array( $step, array( 'start', 'menu', 'key', 'message', 'after' ), true ) ) { $o[] = array( 'k' => 'class' === $step ? 'class' : 'end' ); break; }
+		if ( ! in_array( $step, array( 'start', 'menu', 'key', 'message', 'after' ), true ) ) { if ( 0 === strpos( $step, 'give' ) ) $o[] = array( 'k' => 'say', 't' => 'On a real call, the donation continues here.' ); $o[] = array( 'k' => 'class' === $step ? 'class' : 'end' ); break; }
 		$M = cbm_menu(); if ( empty( $M['on'] ) ) $M['on'] = 1; $x = cbm_menu_step( $step, $a, array( 'Digits' => (string) $q['d'], 'From' => '+17165550100', 'To' => '' ) ); if ( null === $x ) throw new Exception( 'Turn this menu on first.' );
 		$s = simplexml_load_string( '<r>' . $x . '</r>' ); $next = null; $walk = function ( $n ) use ( &$walk, &$o, &$next ) {
 			foreach ( $n->children() as $t => $c ) {

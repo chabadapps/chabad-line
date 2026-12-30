@@ -63,8 +63,8 @@ function cbm_ph_new() { global $wpdb; return (int) $wpdb->get_var( 'SELECT COUNT
 function cbm_ph_r_calls() {
 	global $wpdb; cbm_ph_sync(); cbm_call_settle();
 	$rows = $wpdb->get_results( 'SELECT * FROM ' . cbm_sms_table() . " WHERE dir IN ('cal', 'cin') AND status <> 'blocked' ORDER BY created_at DESC, id DESC LIMIT 300", ARRAY_A );
-	$n = cbm_sms_names( array_column( $rows, 'peer' ) ); $o = array(); $g = cbm_sms_guesses();
-	foreach ( $rows as $x ) $o[] = array( 'peer' => $x['peer'], 'name' => $n[ $x['peer'] ] ?? '', 'maybe' => cbm_sms_maybe( $x['peer'] ), 'asked' => ! empty( $g[ $x['peer'] ]['ok'] ), 'num' => 'private' === $x['peer'] ? 'Private number' : cbm_sms_pretty( $x['peer'] ), 'new' => 'voicemail' === $x['status'] && ! $x['is_read'] ) + cbm_sms_row( $x );
+	$n = cbm_sms_names( array_column( $rows, 'peer' ) ); $o = array(); $g = cbm_sms_guesses(); $w = cbm_rp_open();
+	foreach ( $rows as $x ) $o[] = array( 'wait' => isset( $w[ (int) $x['id'] ] ), 'peer' => $x['peer'], 'name' => $n[ $x['peer'] ] ?? '', 'maybe' => cbm_sms_maybe( $x['peer'] ), 'asked' => ! empty( $g[ $x['peer'] ]['ok'] ), 'num' => 'private' === $x['peer'] ? 'Private number' : cbm_sms_pretty( $x['peer'] ), 'new' => 'voicemail' === $x['status'] && ! $x['is_read'] ) + cbm_sms_row( $x );
 	return array( 'items' => $o, 'vm' => cbm_ph_new() );
 }
 /** Everyone with a phone number: CiviCRM and the phone's contacts. */
