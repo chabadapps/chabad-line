@@ -109,8 +109,8 @@
 	function shell() {
 		root = document.createElement('section'); root.id = 'cbs'; root.setAttribute('aria-label', 'Messages');
 		root.innerHTML = '<div class="sms-side"><header class="sms-top"></header><div class="sms-panel"><div class="sms-ask" hidden></div>' +
-			'<label class="sms-find" hidden>' + ic('search') + '<input type="search" placeholder="Search conversations" aria-label="Search conversations"></label>' +
-			'<div class="sms-list"></div></div><button type="button" class="sms-start" data-a="new" aria-label="Start chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.7 4h8.6a5 5 0 0 1 0 10H12v6L5 13.6A5 5 0 0 1 7.7 4z" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>'  + '<span>Start chat</span></button><div class="sms-keys">' + keysHtml() + '</div><nav class="sms-tabs" aria-label="Chabad Line"></nav></div><div class="sms-main"></div>';
+			'<label class="sms-find" hidden><button type="button" class="sms-ib" data-a="find" aria-label="Close search">' + ic('back') + '</button>' + ic('search') + '<input type="search" placeholder="Search conversations" aria-label="Search conversations"></label>' +
+			'<div class="sms-list"></div></div><button type="button" class="sms-start" data-a="new" aria-label="Start chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.7 4h8.6a5 5 0 0 1 0 10H12v6L5 13.6A5 5 0 0 1 7.7 4z" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>'  + '<span>Start chat</span></button><div class="sms-keys">' + keysHtml() + '</div><button type="button" class="sms-up" data-a="up" aria-label="Back to the top" hidden>' + ic('back') + '</button><nav class="sms-tabs" aria-label="Chabad Line"></nav></div><div class="sms-main"></div>';
 		app.innerHTML = ''; app.appendChild(root);
 		root.addEventListener('keydown', function (e) {
 			if (e.key === 'Escape' && sel) { sel = null; drawList(); return; }
@@ -128,8 +128,20 @@
 			if (e.target.matches('.sms-to input')) people(e.target.value);
 		});
 		// scrolling: the top gets smaller and "Start chat" becomes just its picture, like Google Messages
-		var li = $('.sms-list'), side = $('.sms-side'), y0 = 0;
-		li.addEventListener('scroll', function () { var y = li.scrollTop; if (y > 60 && li.scrollHeight - li.clientHeight > 330) side.classList.add('slim'); else if (y <= 0) side.classList.remove('slim'); if (Math.abs(y - y0) > 6) { side.classList.toggle('mini', y > y0 && y > 20); y0 = y; } }, { passive: true });
+		var side = $('.sms-side'), y0 = 0, onS = function () {
+			var y = scr().scrollTop, r = topRoom(); side.classList.toggle('slim', y > 0 && y >= r - 30); if (y <= 4 || y < y0 - 4) $('.sms-up').hidden = y < 900; else if (y > y0 + 4) $('.sms-up').hidden = true; if (Math.abs(y - y0) > 6) { side.classList.toggle('mini', y > y0 && y > 20); y0 = y; }
+		};
+		// pull down to refresh (phones)
+		var ps = null, pd = 0, pb = false, pe = document.createElement('div'); pe.className = 'sms-ptr'; pe.setAttribute('aria-hidden', 'true'); pe.innerHTML = '<svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg>'; side.appendChild(pe);
+		var pset = function (d, still) { pe.style.transition = still ? 'none' : ''; pe.style.transform = 'translateY(' + d + 'px) rotate(' + d * 3 + 'deg)'; pe.style.opacity = Math.min(1, d / 50); pe.classList.toggle('ok', d >= 64); };
+		side.addEventListener('touchstart', function (e) { ps = !pb && e.touches.length === 1 && side.scrollTop <= 0 && tab !== 'keys' && !finding && !sel && !e.target.closest('.sms-pl, input, .sms-tabs') ? [e.touches[0].clientX, e.touches[0].clientY] : null; pd = 0; }, { passive: true });
+		side.addEventListener('touchmove', function (e) { if (!ps) return; var y = e.touches[0].clientY - ps[1], x = Math.abs(e.touches[0].clientX - ps[0]); if (side.scrollTop > 0 || (!pd && (y < 0 || x > y))) { if (pd) pset(0); pd = 0; if (y < -4 || x > 10) ps = null; return; } if (y < 8) return; pd = Math.min(96, (y - 8) * .5); pset(pd, true); }, { passive: true });
+		var pend = function () { var d = pd; ps = null; pd = 0; if (!d) return; if (d < 64) { pset(0); return; } pb = true; pset(64); pe.classList.add('go'); if (navigator.vibrate) try { navigator.vibrate(10); } catch (x) {}
+			var all = [load(true), loadCalls(), new Promise(function (r) { setTimeout(r, 700); })]; if (tab === 'people') { week = null; ppl = null; all.push(loadPpl()); } Promise.all(all).catch(function () {}).then(function () { pb = false; pe.classList.remove('go'); pset(0); }); };
+		side.addEventListener('touchend', pend); side.addEventListener('touchcancel', function () { if (pd) pset(0); ps = null; pd = 0; });
+		side.addEventListener('scroll', onS, { passive: true }); $('.sms-list').addEventListener('scroll', onS, { passive: true });
+		var fing = false; side.addEventListener('touchmove', function () { fing = true; }, { passive: true }); side.addEventListener('wheel', function () { fing = true; }, { passive: true });
+		side.addEventListener('scrollend', function () { var y = side.scrollTop, r = topRoom(), f0 = fing; fing = false; if (f0 && phone() && y > 0 && y < r - 1 && side.scrollHeight - side.clientHeight >= r) side.scrollTo({ top: y < r / 2 ? 0 : r, behavior: 'smooth' }); }); // never stops halfway, like One UI
 		// press and hold (or right-click): choose conversations; on a message: its menu
 		var tm = null, xy = null, drop = function () { clearTimeout(tm); tm = null; };
 		var hold = function (el) { drop(); held = Date.now(); if (el.dataset.peer) { if (C.staff) return; sel = sel || {}; sel[el.dataset.peer] = 1; drawList(); if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) {} } else msgMenu(el); };
@@ -150,7 +162,11 @@
 	function click(e) {
 		if (Date.now() - held < 500 && !e.target.closest('.sms-pop')) { return; } // the finger going up after a long press
 		var tb = e.target.closest('[data-tab]'); if (tb && tb.tagName === 'BUTTON') { setTab(tb.dataset.tab); return; }
-		var rr = e.target.closest('[data-r]'); if (rr) { exp = exp === rr.dataset.r ? null : rr.dataset.r; vmStop(); lastTab = ''; drawList(); var xe = $('.sms-ex') || $('.sms-rc.op'), xl = $('.sms-list'); if (xe) { var over = xe.getBoundingClientRect().bottom - xl.getBoundingClientRect().bottom + (phone() ? 90 : 10); if (over > 0) xl.scrollTop += over; } return; }
+		var rr = e.target.closest('[data-r]'); if (rr) { // opens in place: the tapped row does not move, even when another one closes above it
+			var was = rr.getBoundingClientRect().top, xl = scr(); exp = exp === rr.dataset.r ? null : rr.dataset.r; var tb0 = $('.sms-top').getBoundingClientRect().bottom; vmStop(); lastTab = ''; drawList(); if (roomy(tb0) || !exp) return;
+			var re = $('.sms-list [aria-expanded=true]'), xe = $('.sms-ex') || $('.sms-rc.op'); if (!re || !xe) return; xe.classList.add('grow'); var box0 = xe.classList.contains('op') ? xe : re, d0 = box0.getBoundingClientRect().top - was; if (d0 < -1) xl.scrollTop += d0;
+			var xb = xe.nextElementSibling && xe.nextElementSibling.classList.contains('sms-tl') ? xe.nextElementSibling : xe, end = phone() ? $('.sms-tabs').getBoundingClientRect().top - 8 : xl.getBoundingClientRect().bottom - 10, over = xb.getBoundingClientRect().bottom - end; if (over <= 0) return;
+			var room = box0.getBoundingClientRect().top - (phone() ? Math.max(68, $('.sms-top').getBoundingClientRect().bottom - over) : xl.getBoundingClientRect().top) - 12, go2 = Math.min(over, Math.max(0, room)); if (go2 > 2) xl.scrollTo({ top: xl.scrollTop + go2, behavior: 'smooth' }); return; }
 		var t = e.target.closest('[data-peer]');
 		if (t && sel && t.closest('.sms-list')) { if (sel[t.dataset.peer]) delete sel[t.dataset.peer]; else sel[t.dataset.peer] = 1; if (!Object.keys(sel).length) sel = null; drawList(); return; }
 		if (t) { go(t.dataset.peer); return; }
@@ -194,6 +210,10 @@
 		if (a === 'name') nameDlg(bt.dataset.p);
 		if (a === 'cid') cidDlg(bt.dataset.p);
 		if (a === 'go') pick($('.sms-to input').value);
+		if (a === 'up') { scr().scrollTo({ top: 0, behavior: 'smooth' }); return; }
+		if (a === 'cflt') { pop(bt, CF.map(function (x) { return [(cflt === x[0] ? '✓ ' : '') + x[1], function () { cflt = x[0]; exp = null; lastTab = ''; drawList(); }]; })); return; }
+		if (a === 'fq') { fq = fq === bt.dataset.q ? '' : bt.dataset.q; drawList(); return; }
+		if (a === 'find' && phone() && !finding) { location.hash = 'find'; return; } if (a === 'find' && finding) { back(); return; }
 		if (a === 'find') { var f = $('.sms-find'); f.hidden = !f.hidden; f.querySelector('input').value = ''; if (!f.hidden) f.querySelector('input').focus(); drawList(); }
 		if (a === 'retry') { var m = cur.items.filter(function (x) { return x.dir === 'out'; }).pop(); if (m) { var i = $('.sms-in textarea'); i.value = m.body; grow(i); i.focus(); } }
 	}
@@ -201,18 +221,20 @@
 	/* ---------- the tabs, like Samsung's Phone app (One UI 9): Keypad, Recents, Contacts, Voicemail, Messages ---------- */
 	var TB = [['keys', 'Keypad', 'M6 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'],
 		['recents', 'Recents', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7z'],
+		['msgs', 'Messages', 'M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H5.2L4 17.2V4h16v12z'],
 		['people', 'Contacts', 'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'],
-		['vm', 'Voicemail', 'M18.5 6C15.46 6 13 8.46 13 11.5c0 1.33.47 2.55 1.26 3.5H9.74A5.46 5.46 0 0 0 11 11.5C11 8.46 8.54 6 5.5 6S0 8.46 0 11.5 2.46 17 5.5 17h13c3.04 0 5.5-2.46 5.5-5.5S21.54 6 18.5 6zm-13 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7zm13 0a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z'],
-		['msgs', 'Messages', 'M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H5.2L4 17.2V4h16v12z']];
+		['vm', 'Voicemail', 'M18.5 6C15.46 6 13 8.46 13 11.5c0 1.33.47 2.55 1.26 3.5H9.74A5.46 5.46 0 0 0 11 11.5C11 8.46 8.54 6 5.5 6S0 8.46 0 11.5 2.46 17 5.5 17h13c3.04 0 5.5-2.46 5.5-5.5S21.54 6 18.5 6zm-13 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7zm13 0a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z']];
 	function clock(s) { return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + s % 60; }
 	function drawTabs() {
 		var h = TB.filter(function (t) { return !few() || t[0] !== 'keys'; }).map(function (t) { var n = t[0] === 'msgs' ? unread : t[0] === 'vm' ? C.vm || 0 : 0; return '<button type="button" data-tab="' + t[0] + '"' + (tab === t[0] ? ' aria-current="page"' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + t[2] + '"/></svg><span>' + t[1] + '</span>' + (n ? '<i aria-label="' + n + ' new">' + (n > 99 ? '99+' : n) + '</i>' : '') + '</button>'; }).join('');
 		var e = $('.sms-tabs'); if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; } $('.sms-side').dataset.tab = tab;
 		var i = $('.sms-find input'), l = tab === 'people' ? 'Search contacts' : tab === 'msgs' ? 'Search conversations' : 'Search calls'; i.placeholder = l; i.setAttribute('aria-label', l);
+		/* the strip behind the clock has the color of the page: white over the keypad, gray over the other pages */
+		var cv = getComputedStyle(app), bc = cv.getPropertyValue(tab === 'keys' && !open && phone() ? '--panel' : '--smsbg').trim(); if (bc) document.querySelectorAll('meta[name=theme-color]').forEach(function (m) { if (m.content !== bc) m.content = bc; });
 	}
 	function setTab(t) {
 		if (arch) { arch = false; deepA = false; if (location.hash === '#archived') history.replaceState(null, '', location.pathname); }
-		vmStop(); tab = t; store('cbs-tab', t); exp = null; lastTab = ''; sel = null; $('.sms-find').hidden = true; $('.sms-find input').value = ''; $('.sms-side').classList.remove('slim', 'mini'); drawList(); $('.sms-list').scrollTop = 0;
+		vmStop(); tab = t; store('cbs-tab', t); exp = null; lastTab = ''; sel = null; $('.sms-find').hidden = true; $('.sms-find input').value = ''; $('.sms-side').classList.remove('slim', 'mini'); cflt = ''; drawList(); roomy(); scr().scrollTop = 0;
 		if (t === 'recents' || t === 'vm') loadCalls(); if (t === 'people' || t === 'keys') loadPpl(); if (t === 'msgs') load(true);
 	}
 	function loadCalls() { return T.api('sms/calls').then(function (d) { calls = d.items; C.vm = d.vm; drawList(); }).catch(function (x) { if (!calls) { calls = []; drawList(); err(x); } }); }
@@ -234,11 +256,11 @@
 				if (!last) h += '<p class="sms-none">' + (q ? 'Nothing found.' : 'No contacts yet.') + '</p>';
 			}
 		} else if (!calls) h = '<p class="sms-none">Loading…</p>';
-		else if (tab === 'recents') h = recents(calls.filter(hit)) || '<p class="sms-none">' + (q ? 'Nothing found.' : 'No calls yet. Calls to and from ' + C.num + ' show up here.') + '</p>';
+		else if (tab === 'recents') h = recents(calls.filter(hit).filter(function (x) { return !cflt || kind(x) === cflt; })) || '<p class="sms-none">' + (q || cflt ? 'Nothing found.' : 'No calls yet. Calls to and from ' + C.num + ' show up here.') + '</p>';
 		else {
 			calls.filter(function (x) { return (tab === 'recents' || x.status === 'voicemail') && hit(x); }).forEach(function (x) {
 				var d = stamp(x.at).split(' · ')[0], id = 'c' + x.id, vm = tab === 'vm', kind = x.status === 'missed' ? 'miss' : x.dir === 'cal' ? 'out' : 'inc'; if (d !== last) { h += '<div class="sms-sec">' + T.esc(d) + '</div>'; last = d; }
-				var arrow = x.status === 'voicemail' ? TB[3][2] : kind === 'out' ? 'M9 5v2h6.59L4 18.59 5.41 20 17 8.41V15h2V5z' : kind === 'miss' ? 'M19.59 7L12 14.59 6.41 9H11V7H3v8h2v-4.59l7 7 9-9z' : 'M20 5.41L18.59 4 7 15.59V9H5v10h10v-2H8.41z';
+				var arrow = x.status === 'voicemail' ? TB[4][2] : kind === 'out' ? 'M9 5v2h6.59L4 18.59 5.41 20 17 8.41V15h2V5z' : kind === 'miss' ? 'M19.59 7L12 14.59 6.41 9H11V7H3v8h2v-4.59l7 7 9-9z' : 'M20 5.41L18.59 4 7 15.59V9H5v10h10v-2H8.41z';
 				h += '<button type="button" class="sms-row' + (vm && x['new'] ? ' un' : '') + (kind === 'miss' ? ' miss' : '') + '" data-r="' + id + '" aria-expanded="' + (exp === id) + '">' + av(x) + '<span class="sms-t"><b dir="auto">' + T.esc(label(x)) + '</b><span class="k"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + arrow + '"/></svg>' + T.esc(vm ? clock(x.sec) : called(x)) + '</span>' + (vm && x.body && exp !== id ? '<span class="tx" dir="auto">' + T.esc(x.body) + '</span>' : '') + '</span><span class="sms-d">' + hm(new Date(x.at)) + (vm && x['new'] ? '<i class="dot" aria-label="Not heard"></i>' : '') + '</span></button>' +
 					(exp === id ? '<div class="sms-ex">' + acts(x, x.status === 'voicemail' ? (vmText(x)) + player(x) : recs(x)) + '</div>' : '');
 			});
@@ -250,7 +272,7 @@
 	function long(s) { var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), o = []; if (h) o.push(h + (h === 1 ? ' hr' : ' hrs')); if (m) o.push(m + (m === 1 ? ' min' : ' mins')); if (s % 60 && !h || !o.length) o.push(s % 60 + ' sec'); return o.join(' '); }
 	function kind(x) { return x.status === 'voicemail' ? 'vm' : x.status === 'missed' ? 'miss' : x.dir === 'cal' ? 'out' : 'inc'; }
 	function said(x) { var k = kind(x), n = { 'class': 'class line' + (x.sec ? ', ' + long(x.sec) : ''), calling: 'on the line now', busy: 'busy', noanswer: 'no answer', nogo: 'not connected' }[x.status]; return k === 'vm' ? 'Voicemail, ' + long(x.sec) : k === 'miss' ? 'Missed call' : (k === 'out' ? 'Outgoing call' : 'Incoming call') + ', ' + (n || (x.dir === 'cin' && x.status !== 'done' ? 'on the line now' : long(x.sec))) + (x.by ? ' · ' + (x.mine ? 'You' : x.by) : ''); }
-	var AR = { vm: TB[3][2], out: 'M9 5v2h6.59L4 18.59 5.41 20 17 8.41V15h2V5z', miss: 'M19.59 7L12 14.59 6.41 9H11V7H3v8h2v-4.59l7 7 9-9z', inc: 'M20 5.41L18.59 4 7 15.59V9H5v10h10v-2H8.41z' };
+	var AR = { vm: TB[4][2], out: 'M9 5v2h6.59L4 18.59 5.41 20 17 8.41V15h2V5z', miss: 'M19.59 7L12 14.59 6.41 9H11V7H3v8h2v-4.59l7 7 9-9z', inc: 'M20 5.41L18.59 4 7 15.59V9H5v10h10v-2H8.41z' };
 	function recents(l) {
 		var g = [], h = '', day = ''; l.forEach(function (x) { var p = g[g.length - 1], d = stamp(x.at).split(' · ')[0]; if (p && p.d === d && p.x.peer === x.peer && kind(p.x) === kind(x) && x.peer !== 'private') p.l.push(x); else g.push({ d: d, x: x, l: [x] }); });
 		g.forEach(function (y, i) {
@@ -385,13 +407,14 @@
 	function drawTop() {
 		var h, n = sel ? Object.keys(sel) : null, all = function (k) { return n.every(function (p) { return known(p)[k]; }); }, b = function (a, i, l, x) { return '<button type="button" class="sms-ib" data-a="' + a + '"' + (x || '') + ' aria-label="' + l + '" title="' + l + '">' + ic(i) + '</button>'; };
 		if (n) h = b('unsel', 'close', 'Cancel') + '<h1>' + n.length + '</h1>' + b('mk', 'pin', all('pin') ? 'Unpin' : 'Pin', ' data-do="' + (all('pin') ? 'unpin' : 'pin') + '"') + b('mk', 'arch', arch ? 'Unarchive' : 'Archive', ' data-do="' + (arch ? 'unarchive' : 'archive') + '"') + b('mk', 'unread', all('unread') ? 'Mark as read' : 'Mark as unread', ' data-do="' + (all('unread') ? 'read' : 'unread') + '"');
-		else { h = '<div class="sms-big" aria-hidden="true"><b>' + (arch ? 'Archived' : '<i>Chabad</i> Line') + '</b></div>' + (arch ? b('home', 'back', 'Back') + '<h1>Archived</h1>' : '<img src="' + T.esc(C.icon) + '" alt="" width="36" height="36"><h1>Chabad Line</h1>') + b('find', 'search', 'Search conversations') + '<button type="button" class="sms-ib sms-me" data-a="menu" aria-label="Account and settings" title="Account and settings"><i><img src="' + T.esc(C.me) + '" alt=""></i></button>'; }
+		else { h = '<div class="sms-big" aria-hidden="true"><b>' + (arch ? 'Archived' : '<i>Chabad</i> Line') + '</b></div>' + (arch ? b('home', 'back', 'Back') + '<h1>Archived</h1>' : '<img src="' + T.esc(C.icon) + '" alt="" width="36" height="36"><h1>Chabad Line</h1>') + (tab === 'recents' && !arch ? b('cflt', 'filter', 'Filter calls', cflt ? ' aria-pressed="true"' : '') : '') + b('find', 'search', 'Search conversations') + '<button type="button" class="sms-ib sms-me" data-a="menu" aria-label="Account and settings" title="Account and settings"><i><img src="' + T.esc(C.me) + '" alt=""></i></button>'; }
 		var e = $('.sms-top'); if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; } $('.sms-side').classList.toggle('picking', !!n);
 	}
 	function fd(o) { var f = new FormData(); Object.keys(o).forEach(function (k) { f.append(k, o[k]); }); return f; }
 
 	function load(quiet) {
-		return T.api('sms').then(function (d) {
+		var bt0 = C.boot; C.boot = null; // the first list came with the page: no waiting
+		return (bt0 ? Promise.resolve(bt0) : T.api('sms')).then(function (d) {
 			var old = unread; items = d.items; ready = d.ready; C.vm = d.vm || 0; badge(d.unread); drawList(); if (tab === 'recents' || tab === 'vm') loadCalls();
 			ln.pause = d.pause; lv = d.live || null; recBar(); ask(); if (open && !page(open)) thread(open, true); if (open === 'minyan') minyan(true);
 			return old;
@@ -402,23 +425,44 @@
 		drawTabs(); if (tab !== 'msgs') { drawTab(); return; } lastTab = '';
 		if (!items) { $('.sms-list').innerHTML = '<p class="sms-none">Loading…</p>'; return; }
 		var q = $('.sms-find').hidden ? '' : $('.sms-find input').value.trim().toLowerCase(), dg = q.replace(/\D/g, '');
-		var l = items.filter(function (x) { return (q ? true : !!x.arch === arch); }).filter(function (x) { return !q || (x.name + ' ' + (x.maybe || '') + ' ' + x.num + ' ' + x.last.body).toLowerCase().indexOf(q) > -1 || (dg.length > 2 && x.peer.indexOf(dg) > -1); }); l = l.filter(function (x) { return x.pin; }).concat(l.filter(function (x) { return !x.pin; }));
-		$('.sms-list').innerHTML = l.length ? l.map(function (x) {
+		if (finding && !q && !fq) { $('.sms-list').innerHTML = fqHtml(); return; }
+		var l = items.filter(function (x) { return (q || fq ? true : !!x.arch === arch); }).filter(fqOk).filter(function (x) { return !q || (x.name + ' ' + (x.maybe || '') + ' ' + x.num + ' ' + x.last.body).toLowerCase().indexOf(q) > -1 || (dg.length > 2 && x.peer.indexOf(dg) > -1); }); l = l.filter(function (x) { return x.pin; }).concat(l.filter(function (x) { return !x.pin; }));
+		$('.sms-list').innerHTML = (fq ? fqHtml(true) : '') + (l.length ? l.map(function (x) {
 			return '<button type="button" class="sms-row' + (x.unread ? ' un' : '') + (x.peer === open ? ' on' : '') + (sel && sel[x.peer] ? ' sel' : '') + '"' + (sel ? ' aria-pressed="' + !!sel[x.peer] + '"' : '') + ' data-peer="' + T.esc(x.peer) + '">' + (sel && sel[x.peer] ? '<span class="sms-av ck">' + ic('ok') + '</span>' : av(x)) + '<span class="sms-t"><b dir="auto">' + T.esc(label(x)) + '</b><span dir="auto">' + T.esc(peek(x.last).slice(0, 140)) + '</span>' + (x.to && team() ? '<em class="to">' + T.esc(mate(x.to)) + '</em>' : '') + nudge(x) + '</span><span class="sms-d">' + short(x.last.at) + (x.pin ? '<em aria-label="Pinned">' + ic('pin') + '</em>' : '') + (x.unread ? '<i aria-label="' + x.unread + ' not read">' + (x.unread > 99 ? '99+' : x.unread) + '</i>' : '') + '</span></button>';
-		}).join('') : '<p class="sms-none">' + (q ? 'Nothing found.' : arch ? 'Archived conversations show up here. A new text brings a conversation back to the main list.' : 'No messages yet. Texts to ' + C.num + ' show up here.') + '</p>';
+		}).join('') : '<p class="sms-none">' + (q || fq ? 'Nothing found.' : arch ? 'Archived conversations show up here. A new text brings a conversation back to the main list.' : 'No messages yet. Texts to ' + C.num + ' show up here.') + '</p>');
 	}
 
 	function thread(p, quiet) {
 		var my = ++seq;
-		if (!quiet) { cur = null; lastDraw = ''; frame(known(p)); }
+		var had = !quiet && !detail && memo[p];
+		if (!quiet) { cur = null; lastDraw = ''; frame(known(p)); if (had) { cur = had; var h0 = $('.sms-who'); if (h0) h0.innerHTML = head(had); drawLog(true); } }
 		return T.api('sms/thread?peer=' + encodeURIComponent(p) + (detail ? '&brief=1' : '') + (document.visibilityState === 'visible' ? '&seen=1' : '')).then(function (d) {
 			if (my !== seq || open !== p) return;
-			var fresh = !cur; cur = d; badge(d.unread);
+			var fresh = !cur; cur = d; memo[p] = d; badge(d.unread);
 			(items || []).forEach(function (x) { if (x.peer === p) x.unread = 0; }); drawList();
-			if (fresh) { var h = $('.sms-who'); if (h && !detail) h.innerHTML = head(d); whoAsk(d); }
+			if (fresh) { var h = $('.sms-who'); if (h && !detail) h.innerHTML = head(d); whoAsk(d); } else if (had) whoAsk(d);
 			drawLog(fresh); if (detail && redraw) redraw();
 		}).catch(function (x) { if (!quiet) err(x); });
 	}
+	var mvT, finding = false, fq = '', cflt = '', CF = [['', 'All calls'], ['miss', 'Missed calls'], ['inc', 'Incoming calls'], ['out', 'Outgoing calls'], ['vm', 'Voicemail']], FQ = [['un', 'Unread', 'unread'], ['kn', 'Known', 'person'], ['no', 'Unknown', 'search'], ['pin', 'Pinned', 'pin']];
+	function fqOk(x) { return !fq || (fq === 'un' ? x.unread > 0 : fq === 'kn' ? !!x.name : fq === 'no' ? !x.name : !!x.pin); }
+	function fqHtml(only) { return '<div class="sms-fq' + (only ? ' on' : '') + '">' + FQ.filter(function (x) { return !only || x[0] === fq; }).map(function (x) { return '<button type="button" data-a="fq" data-q="' + x[0] + '" aria-pressed="' + (fq === x[0]) + '">' + ic(x[2]) + '<span>' + x[1] + '</span>' + (only ? ic('close') : '') + '</button>'; }).join('') + '</div>'; }
+	function findOn(on) { if (on === finding) return; finding = on; var f = $('.sms-find'), i = f.querySelector('input'); fq = ''; i.value = ''; f.hidden = !on; $('.sms-side').classList.toggle('finding', on); exp = null; lastTab = ''; roomy(); scr().scrollTop = 0; if (on) i.focus(); }
+	var memo = {}; // conversations already read, kept only while the app is open: they show at once and are then checked for news
+	function warm() { // Recents, Contacts and the first conversations, one after another, so tapping them is instant
+		var l = (items || []).filter(function (x) { return !x.arch; }).slice(0, 4).map(function (x) { return x.peer; });
+		(calls ? Promise.resolve() : loadCalls()).then(loadPpl).then(function next() { var p = l.shift(); if (!p || document.visibilityState !== 'visible') return; return (memo[p] ? Promise.resolve() : T.api('sms/thread?peer=' + encodeURIComponent(p)).then(function (d) { if (!memo[p]) memo[p] = d; })).then(next); }).catch(function () {});
+	}
+	function scr() { return phone() ? $('.sms-side') : $('.sms-list'); } // what scrolls
+	/* an opened row that fits once the big title is smaller: the title gives up exactly that much and the page does not move */
+	function roomy(from) {
+		var s = $('.sms-side'), t = $('.sms-top'); s.style.removeProperty('--toph'); s.classList.remove('fit', 'low'); if (!phone()) return false;
+		var room = exp ? s.scrollHeight - s.clientHeight : 0, h = t.offsetHeight, ok = room > 0 && room <= topRoom();
+		if (ok) { h -= room; s.style.setProperty('--toph', h + 'px'); s.classList.add('fit'); s.classList.toggle('low', h < 150); }
+		if (from && (ok || !exp) && Math.abs(from - h) > 2 && t.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) t.animate([{ height: from + 'px' }, { height: h + 'px' }], { duration: 180, easing: 'ease-out' });
+		return ok;
+	}
+	function topRoom() { return phone() ? Math.max(0, $('.sms-top').offsetHeight - 68) : 60; }
 	function label(x) { return x.name || (x.maybe ? 'Possibly ' + x.maybe : x.num); }
 	function page(p) { return p === 'new' || p === 'settings' || p === 'minyan' || p === 'class' || /^(lists|groups)(\/\w+)?$/.test(p || ''); }
 	function known(p) { var f = function (x) { return x.peer === p; }; return (items || []).filter(f)[0] || (ppl || []).filter(f)[0] || (calls || []).filter(f).map(function (x) { return { peer: p, name: x.name, maybe: x.maybe, num: x.num }; })[0] || (cl && cl.items || []).filter(f)[0] || { peer: p, name: '', num: p.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '($1) $2-$3') }; }
@@ -624,14 +668,16 @@
 	function go(p) { var h = '#c/' + encodeURIComponent(p); if (!open) { came = true; location.hash = h; } else { history.replaceState(null, '', location.pathname + h); route(); } }
 	function back() {
 		if (detail) { if (deep || side1) history.back(); else { history.replaceState(null, '', location.pathname + '#c/' + encodeURIComponent(open)); route(); } return; }
-		if (came) { came = false; history.back(); } else { history.replaceState(null, '', location.pathname); route(); }
+		if (open === 'settings' && setG) { if (setDeep) history.back(); else { history.replaceState(null, '', location.pathname + '#settings'); route(); } return; }
+		if (came) { came = setDeep; history.back(); } else { history.replaceState(null, '', location.pathname); route(); }
 	}
 	function route() {
-		var m = location.hash.match(/^#(?:(new|settings|minyan|class|(?:lists|groups)(?:\/\w+)?)|[ci]\/(.+))$/), p = null;
+		var m = location.hash.match(/^#(?:(new|settings(?:\/\w+)?|minyan|class|(?:lists|groups)(?:\/\w+)?)|[ci]\/(.+))$/), p = null;
 		try { p = m ? m[1] || decodeURIComponent(m[2]) : null; } catch (x) {}
+		setG = ''; if (/^settings/.test(p || '')) { setG = p.slice(9); p = 'settings'; if (!setG) setDeep = false; } if (!p) setDeep = false;
 		detail = !!p && location.hash.slice(0, 3) === '#i/'; if (!detail) { deep = false; side1 = false; } if (location.hash === '#voicemail') { history.replaceState(null, '', location.pathname); tab = 'vm'; loadCalls(); } if (location.hash === '#recents') { history.replaceState(null, '', location.pathname); tab = 'recents'; loadCalls(); } if (location.hash === '#week') { history.replaceState(null, '', location.pathname); tab = 'people'; week = null; loadPpl(); loadWeek(); } if (location.hash === '#archived') tab = 'msgs'; if (p === 'new' && !phone()) tab = 'msgs';
 		vmStop(); sel = null; arch = location.hash === '#archived' || (arch && !!p); if (!arch) deepA = false;
-		open = p; if (!p) came = false; app.classList.toggle('sms-open', !!p); drawList();
+		if (!p || location.hash === '#find') findOn(location.hash === '#find'); open = p; if (!p) came = false; if (!!p !== app.classList.contains('sms-open')) { app.classList.add('moved'); clearTimeout(mvT); mvT = setTimeout(function () { app.classList.remove('moved'); }, 320); } /* only when a page opens or closes, never between the tabs */ app.classList.toggle('sms-open', !!p); drawList();
 		if (C.staff && (p === 'minyan' || p === 'class' || /^(lists|groups)/.test(p || '') || (p === 'new' && few()))) { history.replaceState(null, '', location.pathname); route(); return; }
 		if (p === 'settings') (C.staff ? staffSet : settings)(); else if (/^lists/.test(p || '')) lists(p.slice(6)); else if (/^groups/.test(p || '')) groups(p.slice(7)); else if (p === 'class') klass(); else if (p === 'minyan') minyan(); else if (p === 'new') newChat(); else if (detail) info(p); else if (p) thread(p); else { cur = null; seq++; $('.sms-main').innerHTML = '<div class="sms-hello">' + ic('chat') + '<h2>Chabad Line</h2><p>Calls and texts of ' + C.num + '.</p></div>'; }
 	}
@@ -976,29 +1022,77 @@
 			'<h3>Notes and CiviCRM</h3><div class="sms-card">' + sw('notes', +o.notes, 'Notes', 'Add a note about a person. The app offers it after your calls.') + sw('civi', +o.civi, 'Save in CiviCRM', 'Calls, texts, voicemails and notes, on the person’s record, when their number is there.') + '</div>' +
 			'<h3>Reminders and texts for later</h3><div class="sms-card">' + sw('remind', +o.remind, 'Reminders to call back') + sw('later', +o.later, 'Send texts later') + (+o.remind || +o.later ? '<div class="sms-op sms-hr">' + tm('morning', 'Morning means') + tm('evening', 'Evening means') + '</div>' : '') + o.wait.map(function (x) { return row('div class="sms-op sms-bk1"', (x.dir === 'rem' ? 'Call ' : 'Text to ') + T.esc(x.name), when(x.at) + (x.body ? ' · ' + T.esc(x.body.slice(0, 80)) : ''), '<button type="button" data-d="undo" data-id="' + x.id + '">Cancel</button>'); }).join('') + '</div><p class="nt">Nothing is sent on Shabbat or Yom Tov.</p>' +
 			'<h3>Automatic answers</h3><div class="sms-card">' + sw('auto', +o.auto, 'Answer texts automatically', 'When someone texts one of your words, they get your answer right away.') + (+o.auto ? '<div class="sms-as">' + o.answers.map(ansRow).join('') + '</div><div class="sms-op sms-tx"><small>Separate words with commas. {times} becomes this week’s candle lighting times.</small><button type="button" data-d="ansadd">Add</button><button type="button" data-d="anssave">Save</button></div>' : '') + '</div>' +
-			'<h3>Minyan call</h3><div class="sms-card">' + sw('minyan', +o.minyan, 'Minyan call', 'Text your regulars when you need a tenth, and see who is coming.') + (+o.minyan ? bt('minyan', 'Open minyan call') + '<div class="sms-op sms-hr"><label>Word to join by text<input type="text" data-l="mword" maxlength="20" autocapitalize="off" value="' + T.esc(o.mword) + '"></label><label>Usually missing<input type="number" inputmode="numeric" min="1" max="20" data-l="mneed" value="' + o.mneed + '"></label></div>' + ta('mtext', 'Usual message', 'You can change it each time.') : '') + '</div>' + ((+o.auto || +o.minyan) && !o.ready ? '<p class="nt">Automatic answers and minyan texts start after the phone companies approve texting.</p>' : '') + '<p class="nt">Everything above is the same on all your devices.</p>';
+			'<h3>Minyan call</h3><div class="sms-card">' + sw('minyan', +o.minyan, 'Minyan call', 'Text your regulars when you need a tenth, and see who is coming.') + (+o.minyan ? bt('minyan', 'Open minyan call') + '<div class="sms-op sms-hr"><label>Word to join by text<input type="text" data-l="mword" maxlength="20" autocapitalize="off" value="' + T.esc(o.mword) + '"></label><label>Usually missing<input type="number" inputmode="numeric" min="1" max="20" data-l="mneed" value="' + o.mneed + '"></label></div>' + ta('mtext', 'Usual message', 'You can change it each time.') : '') + '</div>' + ((+o.auto || +o.minyan) && !o.ready ? '<p class="nt">Automatic answers and minyan texts start after the phone companies approve texting.</p>' : '');
 	}
 	function ansRow(a) { return '<div class="sms-op sms-tx an"><label>When they text<input type="text" maxlength="150" value="' + T.esc(a[0]) + '"></label><label>Answer<textarea rows="2" maxlength="300">' + T.esc(a[1]) + '</textarea></label><button type="button" data-d="ansdel">Remove</button></div>';
 	}
+	I.filter = 'M3 6h18v2H3zM3 11h9v2H3zM3 16h7v2H3zM13 12h9l-3.4 4v4l-2.2-1.2V16z';
+	var setG = '', setDeep = false, SETS = [ // [page, title, the sections (h3) on it]
+		['calls', 'Calls', 'call', ['Making calls', 'Pause calls', 'Phone hours', 'Missed calls']],
+		['rec', 'Recording and call notes', 'rec', ['Call recording']],
+		['texts', 'Texts', 'chat', ['Messages', 'Reminders and texts for later', 'Automatic answers']],
+		['people', 'People and CiviCRM', 'person', ['People', 'Notes and CiviCRM', 'Contacts']],
+		['block', 'Blocking', 'ban', ['Blocking', 'Blocked people']], 0,
+		['groups', 'Lists, groups and class', 'people', ['Call lists', 'Group texts', 'Class line', 'Minyan call']],
+		['team', 'Helpers', 'add', ['Helpers']], 0,
+		['notif', 'Notifications and email', 'bell', ['Notifications', 'Weekly email']],
+		['cost', 'What things cost', 'card', ['What things cost']]];
+	I.rec = 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm0-13a5 5 0 1 0 0 10 5 5 0 0 0 0-10z';
+	I.ban = 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9A7.9 7.9 0 0 1 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1A7.9 7.9 0 0 1 20 12c0 4.42-3.58 8-8 8z';
+	function setSay(g, on) { // the small line under a row: how it is set now
+		var o = ln, l = function (a) { a = a.filter(Boolean).join(', '); return a ? a.charAt(0).toUpperCase() + a.slice(1) : ''; };
+		return { calls: paused() ? 'Paused until ' + hm(new Date(o.pause * 1000)) : l([{ carrier: 'carrier only', net: 'Wi-Fi and mobile data', ask: 'you decide every call' }[how()], +o.hours && 'phone hours on', +o.back && 'text back on']),
+			rec: +o.recall ? 'Every call is recorded' : l([+o.rec && 'record button', +o.ai && 'call notes']) || 'Off',
+			texts: l([+o.later && 'texts for later', +o.remind && 'reminders', +o.auto && 'automatic answers']) || 'Reminders, texts for later, answers',
+			people: l([+o.week && 'birthdays and yahrzeits', +o.notes && 'notes']) || 'Birthdays, yahrzeits, notes',
+			block: o.list && o.list.length ? o.list.length + ' blocked' : 'No one is blocked',
+			groups: l([+o.lists && 'call lists', +o.groups && 'group texts', +o['class'] && 'class line', +o.minyan && 'minyan call']) || 'Off',
+			team: +o.teamon ? (o.team && o.team.length ? o.team.map(function (x) { return T.esc(x.name); }).join(', ') : 'No helpers yet') : 'Off',
+			notif: l([on ? 'on for this device' : 'off for this device', +o.report && 'weekly email']), cost: 'Calls, texts and lookups' }[g];
+	}
+	/* search in Settings: every switch and choice of every page, found by its own words or by the usual other words for it */
+	var setQ = '', setHold = false, setTo = null, setIx = [], SW = { calls: 'dial dialer phone carrier wifi internet shabbat night quiet hours ring ringing urgent busy', rec: 'record recording transcript transcription notes', texts: 'sms message auto reply answer schedule reminder later', people: 'birthday yahrzeit crm contacts names caller id', block: 'spam unwanted ban numbers', groups: 'minyan class lesson shiur broadcast bulk', team: 'staff users password share assistant', notif: 'push sound alerts email report', cost: 'price prices money bill twilio' };
+	function setIndex(secs) {
+		setIx = []; SETS.forEach(function (g) { if (!g) return; setIx.push({ g: g[0], t: g[1], s: '', w: SW[g[0]] || '', i: g[2], p: '' });
+			g[3].forEach(function (t) { secs.forEach(function (x) { if (x.t !== t) return; if (t !== g[1]) setIx.push({ g: g[0], t: t, s: '', w: '', i: g[2], p: g[1], h: t });
+				x.n.forEach(function (n) { [].forEach.call(n.querySelectorAll ? n.querySelectorAll('.sms-op, dt') : [], function (r) { var b = r.querySelector('span, label') || r, m = b.querySelector && b.querySelector('small'), ttl = [].filter.call(b.childNodes, function (c) { return c.nodeType === 3; }).map(function (c) { return c.textContent; }).join('').trim(); if (ttl && ttl !== t) setIx.push({ g: g[0], t: ttl, s: m ? m.textContent : '', w: t, i: g[2], p: g[1], h: t }); }); }); }); }); });
+	}
+	function setFind(e) {
+		var w = setQ.toLowerCase().split(/\s+/).filter(Boolean), o = e.querySelector('.sms-sr'), menu = !w.length; e.classList.toggle('on', !menu); e.querySelector('.sms-sq button').hidden = menu; if (menu) { o.innerHTML = ''; return; }
+		var seen = {}, l = setIx.map(function (x) { var t = x.t.toLowerCase(), all = t + ' ' + (x.s + ' ' + x.w + ' ' + x.p).toLowerCase(), n = 0; for (var i = 0; i < w.length; i++) { if (t.indexOf(w[i]) === 0) n += 6; else if (t.indexOf(' ' + w[i]) > 0) n += 4; else if ((' ' + all).indexOf(' ' + w[i]) >= 0) n += 1; else return null; } return { x: x, n: n + (x.p ? 0 : .5) }; }).filter(function (r) { if (!r) return false; var k = r.x.g + '|' + r.x.t; if (seen[k]) return false; seen[k] = 1; return true; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 12);
+		o.innerHTML = l.length ? '<div class="sms-card sms-mn1">' + l.map(function (r) { var x = r.x; return '<button type="button" class="sms-op" data-g="' + x.g + '" data-to="' + T.esc(x.p ? x.t : '') + '"><i>' + ic(x.i) + '</i><span>' + T.esc(x.t) + '<small>' + T.esc(x.p || 'Settings') + '</small></span></button>'; }).join('') + '</div>' : '<p class="sms-none">Nothing found for “' + T.esc(setQ.trim()) + '”.</p>';
+	}
+	function setShow(e) { // a tapped result: to its row, with a short glow
+		var to = setTo; setTo = null; if (!to) return; var r = [].filter.call(e.querySelectorAll('.sms-op, dt, h3'), function (x) { return x.textContent.trim().indexOf(to) === 0; })[0]; if (!r) return; if (r.tagName === 'DT') r = r.parentNode;
+		var a = r.getBoundingClientRect(), b = e.getBoundingClientRect(); e.scrollTop += a.top - b.top - Math.max(20, (b.height - a.height) / 3); r.classList.add('glow'); setTimeout(function () { r.classList.remove('glow'); }, 1800);
+	}
+	function setCut(e, on) { // e holds every section; keep only what belongs on this page
+		var secs = [], c = null; [].slice.call(e.children).forEach(function (x) { if (x.tagName === 'H3') { c = { t: x.textContent.replace(/ \(\d+\)$/, ''), n: [] }; secs.push(c); } if (c) c.n.push(x); x.remove(); });
+		var G = SETS.filter(function (g) { return g && g[0] === setG; })[0], put = function (x) { x.n.forEach(function (n) { e.appendChild(n); }); };
+		if (G) { $('.sms-main .sms-who b').textContent = G[1]; G[3].forEach(function (t) { secs.forEach(function (x) { if (x.t === t) { if (G[3].length === 1) x.n.shift(); put(x); } }); }); return; }
+		var known1 = {}, h = '<div class="sms-card sms-mn1">'; SETS.forEach(function (g) { if (!g) { h += '</div><div class="sms-card sms-mn1">'; return; } g[3].forEach(function (t) { known1[t] = 1; }); h += '<button type="button" class="sms-op" data-g="' + g[0] + '"><i>' + ic(g[2]) + '</i><span>' + g[1] + '<small>' + setSay(g[0], on) + '</small></span></button>'; });
+		setIndex(secs); e.innerHTML = '<label class="sms-sq">' + ic('search') + '<input type="search" placeholder="Search settings" aria-label="Search settings" enterkeyhint="search" autocomplete="off"><button type="button" class="sms-ib" aria-label="Clear search" hidden>' + ic('close') + '</button></label><div class="sms-sr" aria-live="polite"></div>' + h + '</div>'; secs.forEach(function (x) { if (!known1[x.t]) put(x); }); /* whatever has no page (Install app) stays here */
+		var q = e.querySelector('.sms-sq input'); q.value = setQ; setFind(e); q.oninput = function () { setQ = q.value; setFind(e); e.scrollTop = 0; }; q.onkeydown = function (k) { if (k.key === 'Enter') { k.preventDefault(); var f = e.querySelector('.sms-sr [data-g]'); if (f) f.click(); } }; e.querySelector('.sms-sq button').onclick = function (v) { v.preventDefault(); v.stopPropagation(); q.value = setQ = ''; setFind(e); q.focus(); };
+	}
 	function settings() { // a page of its own (#settings), One UI cards
-		var ios = /iPhone|iPad/.test(navigator.userAgent), m = $('.sms-main'), old = $('.sms-set'), y = old ? old.scrollTop : 0; if (!old) { cur = null; seq++; lineLoad(); }
+		var ios = /iPhone|iPad/.test(navigator.userAgent), m = $('.sms-main'), old = $('.sms-set[data-cur]'), y = old && old.dataset.cur === setG ? old.scrollTop : 0; if (!old) { setQ = ''; cur = null; seq++; lineLoad(); }
 		var row = function (at, ttl, sub, end) { return '<' + at + '><span>' + ttl + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + (end || '') + '</' + at.split(' ')[0] + '>'; };
 		var radio = function (v, ttl, sub) { return row('label class="sms-op"', ttl, sub, '<input type="radio" name="calls" value="' + v + '"' + (how() === v ? ' checked' : '') + '>'); };
 		var sw = function (k, on, ttl, sub) { return row('label class="sms-op"', ttl, sub, '<input type="checkbox" role="switch" data-s="' + k + '"' + (on ? ' checked' : '') + '>'); };
 		var bt = function (k, ttl, sub) { return row('button type="button" class="sms-op" data-d="' + k + '"', ttl, sub); };
 		sub().catch(function () { return null; }).then(function (s) {
-			if (open !== 'settings') return; var on = !!(s && store('cbs-push') && Notification.permission === 'granted');
+			if (open !== 'settings') return; var foc = !!$1('.sms-sq input:focus'), on = !!(s && store('cbs-push') && Notification.permission === 'granted');
 			m.innerHTML = '<header class="sms-bar"><button type="button" class="sms-ib" data-a="back" aria-label="Back">' + ic('back') + '</button><div class="sms-who"><span><b>Settings</b></span></div></header><div class="sms-info sms-set">' +
 				'<h3>Making calls</h3><div class="sms-card" role="radiogroup" aria-label="Making calls">' + (coarse() ? radio('carrier', 'Use carrier only', 'Calls go through your phone’s own dialer. Your plan’s minutes are used, plus about 2¼¢ a minute.') : '') +
-				radio('net', 'Prefer Wi-Fi and mobile data', 'Make calls over Wi-Fi and mobile data when available. About 2¢ a minute.' + (coarse() ? ' If a call can’t connect, you can switch to your carrier, and carrier rates may apply.' : '')) + radio('ask', 'Let me decide every call', 'Choose each time you tap Call.') + '</div><p class="nt">People see ' + C.num + '. Incoming calls ring on your phone as regular calls.</p>' +
+				radio('net', 'Prefer Wi-Fi and mobile data', 'Make calls over Wi-Fi and mobile data when available. About 2¢ a minute.' + (coarse() ? ' If a call can’t connect, you can switch to your carrier, and carrier rates may apply.' : '')) + radio('ask', 'Let me decide every call', 'Choose each time you tap Call.') + '</div><p class="nt">People see ' + C.num + '. Incoming calls ring on your phone as regular calls. This choice is for this device only.</p>' +
 				lineHtml(sw, bt, row) + '<h3>Messages</h3><div class="sms-card">' + sw('cid', store('cbs-cid') !== 'go', 'Confirm before looking up caller ID', 'Each lookup costs 1¢. When this is off, tapping Caller ID looks it up right away.') + '</div>' +
 				'<h3>What things cost</h3><div class="sms-card sms-pr"><dl>' + [['Incoming call to your phone', '2¼¢ a minute'], ['Phone call you make', '2¼¢ a minute'], ['Internet call you make', '1¾¢ a minute'], ['Voicemail', '1¢ a minute'], ['Recording a call', '¼¢ a minute'], ['Text you send', '1½¢'], ['Text you get', '1¢'], ['Picture you send', '3½¢'], ['Class line, each person', '1¢ a minute'], ['Caller ID lookup', '1¢'], ['The phone number', '$1.15 a month'], ['Call notes, call lists, helpers', 'Free']].map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl></div><p class="nt">About what Twilio charges, December 2026. A long text counts as more than one.</p>' +
 				'<h3>Notifications</h3><div class="sms-card">' + (pushOk() ? sw('push', on, 'Notifications on this device', 'Texts, voicemails and who is calling.') + (on ? bt('test', 'Send a test notification') : '') : '<p>' + (ios ? 'To get notifications, install the app first.' : 'This browser can’t show notifications.') + '</p>') + '</div>' +
 				'<h3>Setup</h3><div class="sms-card"><a class="sms-op" href="' + C.setup + '"><span>Setup<small>The phone menu, Twilio, sign-in, CiviCRM and email.</small></span></a></div><h3>Contacts</h3><div class="sms-card">' + bt('book', 'Names from my phone’s contacts', C.book ? C.book.toLocaleString() + ' saved' : 'None added yet') + '</div>' +
-				(installed() ? '' : '<h3>App</h3><div class="sms-card">' + (window.cbsInstall ? bt('install', 'Install app') : '<p>' + (ios ? 'To install: tap Share, then “Add to Home Screen”.' : 'To install: open your browser’s menu and choose “Install app” or “Add to Home screen”.') + '</p>') + '</div>') + '<p class="nt">How you make calls, the price questions and notifications are for this device only.</p></div>';
-			var e = $('.sms-set'); e.scrollTop = y;
+				(installed() ? '' : '<h3>App</h3><div class="sms-card">' + (window.cbsInstall ? bt('install', 'Install app') : '<p>' + (ios ? 'To install: tap Share, then “Add to Home Screen”.' : 'To install: open your browser’s menu and choose “Install app” or “Add to Home screen”.') + '</p>') + '</div>') + '</div>';
+			var e = $('.sms-set'); e.dataset.cur = setG; setCut(e, on); e.scrollTop = y; if (setG) setShow(e); else if (foc) e.querySelector('.sms-sq input').focus();
 			e.onchange = function (v) { var i = v.target, pk = i.checked && i.dataset.s && PAID[i.dataset.s]; if (i.dataset.s === 'recask') { store('cbs-recask', i.checked ? 'ask' : 'go'); return; } if (pk) { pay(pk[0], pk[1], 'Turn on', function () { lineSave(i.dataset.s, 1); }, function () { i.checked = false; }); return; } if (i.name === 'calls') store('cbs-calls', i.value); if (i.dataset.s === 'cid') store('cbs-cid', i.checked ? 'ask' : 'go'); if (i.name === 'who') lineSave('who', i.value); if (i.dataset.l && i.value) lineSave(i.dataset.l, i.value, true); if (i.dataset.s && i.dataset.s !== 'cid' && i.dataset.s !== 'push') { if (i.dataset.s === 'week') { week = null; } lineSave(i.dataset.s, i.checked ? 1 : 0); } if (i.dataset.s === 'push') { i.disabled = true; (i.checked ? pushOn() : pushOff()).catch(err).then(function () { ask(); if (open === 'settings') settings(); }); } };
-			e.onclick = function (v) { var y = v.target.closest('[data-day]'); if (y) { y.setAttribute('aria-pressed', y.getAttribute('aria-pressed') !== 'true'); lineSave('days', [].slice.call(e.querySelectorAll('[data-day][aria-pressed=true]')).map(function (x) { return x.dataset.day; }).join(''), true); return; } var b = v.target.closest('[data-d]'); if (!b) return; var bb = b; b = b.dataset.d;
+			e.onclick = function (v) { var gg = v.target.closest('[data-g]'); if (gg) { setTo = gg.dataset.to || null; setDeep = true; location.hash = 'settings/' + gg.dataset.g; return; } var y = v.target.closest('[data-day]'); if (y) { y.setAttribute('aria-pressed', y.getAttribute('aria-pressed') !== 'true'); lineSave('days', [].slice.call(e.querySelectorAll('[data-day][aria-pressed=true]')).map(function (x) { return x.dataset.day; }).join(''), true); return; } var b = v.target.closest('[data-d]'); if (!b) return; var bb = b; b = b.dataset.d;
 				if (b === 'report') { bb.disabled = true; T.api('sms/report', { method: 'POST' }).then(function (r) { T.toast('Sent to ' + r.to + '.'); }).catch(err).then(function () { bb.disabled = false; }); }
 				if (b === 'test') T.api('push/test', { method: 'POST', body: fd({ id: store('cbs-push') }) }).then(function () { T.toast('Test sent.'); }).catch(err);
 				if (b === 'pause') pausePop(bb); if (b === 'resume') pause(0); if (b === 'unblock') { bb.disabled = true; block(bb.dataset.p, false); } if (b === 'undo') { bb.disabled = true; unTodo(bb.dataset.id); } if (b === 'mateadd') mateAdd(); if (b === 'mate') matePop(bb, bb.dataset.id); if (b === 'lists') { history.replaceState(null, '', location.pathname + '#lists'); route(); } if (b === 'minyan' || b === 'class' || b === 'groups') { history.replaceState(null, '', location.pathname + '#' + b); route(); }
@@ -1010,10 +1104,23 @@
 	}
 
 	shell(); ask(); badge(C.unread);
-	if (open === null && location.hash) { var h0 = location.hash; history.replaceState(null, '', location.pathname); history.pushState(null, '', location.pathname + h0); came = true; } // opened from a notification: Back shows the list
-	route(); load(); if (tab === 'people' || tab === 'keys') loadPpl();
-	window.addEventListener('hashchange', route);
-	window.addEventListener('popstate', function () { if (!location.hash && (open || arch)) route(); });
+	function leaveGuard() { // the installed app: under the list lies a marked copy of it; Back lands there and asks once more
+		var base = location.pathname + location.search, h = location.hash, st = history.state, seen = false; try { seen = sessionStorage.getItem('cbs-guard') === '1'; sessionStorage.setItem('cbs-guard', '1'); } catch (x) {}
+		if (st && st.cbsGuard) history.pushState(null, '', base); else if (!seen) { history.replaceState({ cbsGuard: 1 }, '', base); if (!/^#(voicemail|recents|week)$/.test(h)) history.pushState(null, '', base); if (h && h !== '#') history.pushState(null, '', base + h); }
+		if (h && h !== '#') came = true;
+		window.addEventListener('popstate', function (e) {
+			var old = $1('.sms-leave'); if (!(e.state && e.state.cbsGuard)) { if (old) old.remove(); return; }
+			var dl = document.querySelectorAll('.sms-dlg, .sms-pop'); if (dialed && tab === 'keys') { dialed = ''; drawKeys(); history.forward(); return; } if (dl.length || sel || $1('.sms-live')) { [].forEach.call(dl, function (x) { x.remove(); }); if (sel) { sel = null; drawList(); } history.forward(); return; } // Back closes what is open; a call is never cut off
+			if (old) return; var n = document.createElement('div'); n.className = 'sms-leave'; n.setAttribute('role', 'status'); n.textContent = 'Press back again to exit'; app.appendChild(n);
+			setTimeout(function () { if (n.isConnected) { n.remove(); history.forward(); } }, 3000);
+		});
+	}
+	function $1(q) { return document.querySelector(q); }
+	if (installed() && coarse()) leaveGuard();
+	else if (open === null && location.hash) { var h0 = location.hash; history.replaceState(null, '', location.pathname); history.pushState(null, '', location.pathname + h0); came = true; } // opened from a notification: Back shows the list
+	route(); load().then(function () { setTimeout(warm, 500); }); if (tab === 'people' || tab === 'keys') loadPpl();
+	window.addEventListener('hashchange', function () { if (setHold && !location.hash) return; setHold = false; route(); });
+	window.addEventListener('popstate', function () { if (!location.hash && open === 'settings' && !setG && setQ) { setQ = ''; setHold = true; setTimeout(function () { setHold = false; }, 700); history.forward(); return; } /* Back clears the search first */ if (!location.hash && (open || arch || finding)) route(); });
 	setInterval(function () { if (document.visibilityState === 'visible') load(true); }, 10000);
 	document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { ask(); load(true); } });
 	if (pushOk() && store('cbs-push')) sub().then(function (s) { if (s) return T.api('push/refresh', { method: 'POST', body: fd({ sub: JSON.stringify(s) }) }).then(function (d) { if (!d.on) return pushOn(); }); }).catch(function () {});

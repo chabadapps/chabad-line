@@ -170,7 +170,7 @@ function cbm_sms_row( $x ) {
 function cbm_sms_ready() { global $wpdb; return (bool) $wpdb->get_var( 'SELECT id FROM ' . cbm_sms_table() . " WHERE dir = 'out' AND status IN ('delivered', 'read') LIMIT 1" ); } // replies reach people (the number is registered)
 function cbm_sms_r_list( WP_REST_Request $req ) {
 	if ( $req['count'] ) return array( 'unread' => cbm_sms_unread() );
-	global $wpdb; $t = cbm_sms_table(); cbm_call_settle(); cbm_rec_settle();
+	global $wpdb; $t = cbm_sms_table(); if ( ! $req['boot'] ) { cbm_call_settle(); cbm_rec_settle(); } // boot: with the page itself, never waits for Twilio
 	$rows = $wpdb->get_results( "SELECT s.*, x.un FROM $t s JOIN (SELECT MAX(id) id, SUM(dir = 'in' AND is_read = 0) un FROM $t WHERE dir IN ('in', 'out') GROUP BY peer) x ON x.id = s.id ORDER BY s.created_at DESC, s.id DESC LIMIT 300", ARRAY_A );
 	$n = cbm_sms_names( array_column( $rows, 'peer' ) ); $g = cbm_sms_guesses(); $k = cbm_sms_marks(); $o = array();
 	foreach ( $rows as $x ) if ( ! cbm_line_blocked( $x['peer'] ) ) $o[] = array( 'peer' => $x['peer'], 'name' => $n[ $x['peer'] ] ?? '', 'maybe' => $g[ $x['peer'] ]['n'] ?? '', 'num' => cbm_sms_pretty( $x['peer'] ), 'unread' => (int) $x['un'], 'pin' => ! empty( $k[ $x['peer'] ]['pin'] ), 'arch' => ! empty( $k[ $x['peer'] ]['arch'] ), 'last' => cbm_sms_row( $x ) );

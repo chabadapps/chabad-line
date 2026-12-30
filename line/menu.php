@@ -104,6 +104,7 @@ function cb_ivr_step( $step, $q, $p ) {
 
 /** E-mail a voicemail with the recording attached. */
 function cb_ivr_mail( $t, $q, $p ) {
+	if ( '' === cb_ivr_opt( 'email' ) ) return; // no copies by e-mail: voicemails are in Chabad Line
 	$sid = (string) ( $p['RecordingSid'] ?? '' ); $sec = (int) ( $p['RecordingDuration'] ?? 0 );
 	if ( ! preg_match( '/^RE[0-9a-f]{32}$/', $sid ) || $sec < 1 || get_transient( 'cb_ivr_m_' . $sid ) ) return;
 	$c = cb_ivr_cred(); $file = '';
