@@ -2,7 +2,7 @@
 
 You can do this yourself, or give this page to Claude Code on your server and say "Install Chabad Line".
 
-1. **Its own address.** In your hosting panel add a subdomain, like `line.yoursite.org`, with https. Unzip `chabad-line.zip` and put what is inside the `chabad-line` folder in the folder of that address. On nginx, use `nginx.conf.example`.
+1. **Its own address.** In your hosting panel add a subdomain, like `line.yoursite.org`, with https. Unzip `chabad-line.zip` and put what is inside the `chabad-line` folder in the folder of that address. On nginx, use `nginx.conf.example`. On a free Oracle server, [open it to visitors first](#on-a-free-oracle-server).
 2. **A database.** Make an empty MySQL or MariaDB database and a user for it.
 3. **Open the address.** Fill in the form. It makes `config.php` and signs you in.
 4. **Setup, from top to bottom:**
@@ -96,6 +96,30 @@ Phone companies only deliver texts from a registered number. Register it in the 
 - Made `config.php` by hand? Open the address: it asks for the key in that file and then who signs in first.
 - **New in 3.0:** the bottom bar is Home, Phone, Messages, Contacts and Greetings. Calls and voicemail are together under Phone, the keypad opens from the round button there, and the Menu tab is now called Greetings.
 - To update: replace everything except `config.php` and `data/`. Your settings, messages and menu stay. Coming from 1.1, your phone menu from Setup moves into the Greetings tab. If you gave Setup a recording of your own, it keeps playing until you switch on the menu at the bottom of the Greetings tab. To cut recordings into parts, run `bash programs/setup.sh` once more.
+
+## On a free Oracle server
+
+A new Oracle Cloud server needs two things that other hosting usually has already.
+
+**1. Open it to visitors.** A new server is closed to the internet, except for signing in to it (SSH). So the app can be installed correctly and its address still doesn't open. There are two locks, and both have to be opened for ports 80 and 443:
+
+- **At Oracle:** Networking → Virtual cloud networks → your network → your subnet → its **security list** → **Add ingress rules**. Source `0.0.0.0/0`, protocol TCP, destination ports `80,443`.
+- **On the server itself.** Ubuntu from Oracle blocks these ports too:
+  ```bash
+  sudo iptables -I INPUT 1 -p tcp -m multiport --dports 80,443 -j ACCEPT
+  sudo netfilter-persistent save
+  ```
+  On Oracle Linux:
+  ```bash
+  sudo firewall-cmd --permanent --add-service=http --add-service=https
+  sudo firewall-cmd --reload
+  ```
+
+Don't remove the rule for port 22, or you lock yourself out, and never open the database port (3306). Then point `line.yoursite.org` at the server's public IP address with an A record where your DNS is, turn on HTTPS, and open the address from a phone that is not on your Wi-Fi.
+
+If the DNS is at Cloudflare, set **SSL/TLS** there to **Full (strict)** once the server has its own certificate. "Flexible" can make the page reload forever.
+
+**2. Email can't go out the usual way.** Oracle blocks port 25, which servers use to send email by themselves ([Oracle's notice](https://docs.oracle.com/en-us/iaas/releasenotes/changes/f7e95770-9844-43db-916c-6ccbaf2cfe24/index.htm)). This matters for voicemails by email, the weekly email and password resets. Calls and texts are not affected. Use a mail service instead: SMTP2GO (`mail.smtp2go.com`, port 2525) or Amazon SES (port 587). Fill it in under **Setup → Email**.
 
 ## Tips for Claude (or another AI)
 
