@@ -159,6 +159,7 @@ function cbm_give_in( $peer, $body ) {
 	if ( ! cbm_give_on() || cbm_line_blocked( $peer ) || ! cbm_sms_ready() ) return false; global $wpdb; $n = cbm_line_norm( $body ); $c = cbm_give_amount( $body ); $word = preg_match( '/^(give|donate|donation|tzedakah|tzedaka)\b/u', $n ) && ( $c || preg_match( '/^\w+$/u', $n ) );
 	$x = cbm_give_open( $peer, array( 'ask', 'sure', 'rest' ), 14 );
 	if ( 'ok' === $n && $x && 'sure' === $x['st'] ) { if ( cb_ivr_quiet() ) { cbm_give_claim( $x['id'], 'sure', 'rest' ); return true; } if ( strtotime( $x['at'] . ' UTC' ) > time() - 2 * DAY_IN_SECONDS && cbm_give_claim( $x['id'], 'sure', 'going', array( 'at' => current_time( 'mysql', true ) ) ) ) cbm_give_charge( cbm_give_row( $x['id'] ) ); return true; }
+	if ( $c && ! $word && false === strpos( $body, '$' ) && function_exists( 'cbm_grp_qof' ) && ( $q = cbm_grp_qof( $peer ) ) && ( ! $x || strtotime( $x['at'] . ' UTC' ) < $q[2] ) && cbm_grp_says( $q[1], $body ) ) return false; // "3" after a question to the group means three people, not three dollars
 	if ( ! $c && ! $word ) return false; if ( $c && $c < 100 ) return false; if ( ! $word && ! $x ) return false; // a number alone means something only after we asked
 	if ( $c > 99999900 ) return false; if ( cb_ivr_quiet() ) { if ( $c && $x ) cbm_give_claim( $x['id'], $x['st'], 'rest', array( 'cents' => $c ) ); return true; } // Shabbat: nothing is charged; a question goes out afterward
 	$k = 'cbm_give_n_' . md5( $peer ); $m = (int) get_transient( $k ); if ( $m >= 8 ) return true; set_transient( $k, $m + 1, DAY_IN_SECONDS );

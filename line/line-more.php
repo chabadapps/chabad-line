@@ -11,11 +11,12 @@ function cbm_line_bad( $m, $s = 400 ) { return new WP_Error( 'cbm', $m, array( '
 function cbm_line_paused() { return cbm_pause_until() > time(); }
 function cbm_line_hm( $ts ) { return wp_date( 'g:i A', $ts, new DateTimeZone( cbl( 'tz' ) ) ); }
 /** Sends one text from our number and keeps it in the conversation. */
-function cbm_line_post( $to, $body, $pics = array() ) {
+function cbm_line_post( $to, $body, $pics = array(), $auto = 0 ) { // $auto = by itself or to a list: does not count as an answer
 	global $wpdb; $post = http_build_query( array_filter( array( 'To' => $to, 'From' => cbm_sms_e164( cbm_sms_cred()['TWILIO_PHONE_NUMBER'] ), 'Body' => $body, 'StatusCallback' => cbm_sms_hook( 'status' ) ), 'strlen' ) );
 	foreach ( $pics as $x ) { $f = cbm_sms_pic_file( substr( $x['id'], 6 ) ); if ( ! $f ) return cbm_line_bad( 'The picture was not found.' ); touch( $f ); set_transient( 'cbm_av_' . basename( $f ), $x['type'], 2 * HOUR_IN_SECONDS ); $post .= '&MediaUrl=' . rawurlencode( ( cbl( 'api' ) . 'cbmail/v1/sms/pic/' ) . basename( $f ) ); } // Twilio may collect it for the next 30 minutes
 	$d = cbm_sms_api( 'POST', '/Messages.json', $post );
 	if ( ! is_wp_error( $d ) ) $wpdb->query( $wpdb->prepare( 'INSERT IGNORE INTO ' . cbm_sms_table() . " (sid, dir, peer, body, media, status, error, is_read, created_at) VALUES (%s, 'out', %s, %s, %s, %s, 0, 1, %s)", $d['sid'], $to, $body, wp_json_encode( $pics ), $d['status'], current_time( 'mysql', true ) ) );
+	if ( $auto && ! is_wp_error( $d ) ) $wpdb->update( cbm_sms_table(), array( 'auto' => 1 ), array( 'sid' => $d['sid'] ) );
 	return $d;
 }
 /** The last word was STOP (or the like). */
@@ -55,6 +56,7 @@ function cbm_line_brief( $peer ) {
 	$x = $wpdb->get_row( $wpdb->prepare( 'SELECT dir, created_at FROM ' . cbm_sms_table() . " WHERE peer = %s AND ( dir IN ('in','out') OR ( dir IN ('cal','cin') AND status IN ('done','voicemail') ) ) ORDER BY created_at DESC, id DESC LIMIT 1", $peer ), ARRAY_A );
 	if ( $x ) { $d = get_date_from_gmt( $x['created_at'], 'Y-m-d' ); $o[] = ( in_array( $x['dir'], array( 'in', 'out' ), true ) ? 'Last text ' : 'Last call ' ) . ( $d === wp_date( 'Y-m-d' ) ? 'today' : ( $d === wp_date( 'Y-m-d', time() - DAY_IN_SECONDS ) ? 'yesterday' : get_date_from_gmt( $x['created_at'], 'F j' ) ) ); }
 	$h = array_keys( cbm_sms_holders( $peer ) ); if ( $h ) foreach ( cbm_line_week() as $w ) if ( $w['cid'] && in_array( $w['cid'], $h, true ) ) $o[] = $w['text'];
+	if ( '1' === get_option( 'cbm_fu_db' ) ) foreach ( array_slice( cbm_fu_list( $wpdb->prepare( "st = 'open' AND priv = 0 AND peer = %s", $peer ) ), 0, 2 ) as $f ) $o[] = 'Follow up: ' . ( $f['title'] ?: $f['k'] );
 	return implode( ' · ', $o );
 }
 
@@ -113,7 +115,7 @@ function cbm_line_r_todo( WP_REST_Request $req ) {
 		$d = cbm_line_que( $x, false ); return is_wp_error( $d ) ? $d : array( 'ok' => true );
 	}
 	if ( $id = (int) $req['del'] ) {
-		$x = $wpdb->get_row( $wpdb->prepare( "SELECT id, dir, crm, body, media FROM $t WHERE id = %d AND dir IN ('nte','ain','rem','que')", $id ), ARRAY_A ); if ( ! $x || ! $wpdb->delete( $t, array( 'id' => $id ) ) ) return cbm_line_bad( 'It is already gone.', 404 );
+		$x = $wpdb->get_row( $wpdb->prepare( "SELECT id, dir, crm, body, media FROM $t WHERE id = %d AND dir IN ('nte','ain','rem','rmd','que')", $id ), ARRAY_A ); if ( ! $x || ! $wpdb->delete( $t, array( 'id' => $id ) ) ) return cbm_line_bad( 'It is already gone.', 404 );
 		if ( 'que' === $x['dir'] ) cbm_trash_pics( $x['media'] );
 		if ( 'ain' === $x['dir'] ) @unlink( cbm_an_file( json_decode( $x['body'], true )['call'] ?? 0 ) ); // with the text of the call
 		if ( in_array( $x['dir'], array( 'nte', 'ain' ), true ) && $x['crm'] > 0 && cbm_civi() ) try { \Civi\Api4\Note::delete( false )->addWhere( 'id', '=', (int) $x['crm'] )->addWhere( 'subject', '=', 'Chabad Line' )->execute(); } catch ( Throwable $e ) {}
@@ -125,7 +127,7 @@ function cbm_line_r_todo( WP_REST_Request $req ) {
 	if ( cb_ivr_quiet( ( new DateTimeImmutable( "@$at" ) )->setTimezone( new DateTimeZone( cbl( 'tz' ) ) ) ) ) return cbm_line_bad( 'That is on Shabbat or Yom Tov. Please choose another time.' );
 	if ( (int) $wpdb->get_var( "SELECT COUNT(*) FROM $t WHERE dir IN ('rem','que')" ) >= 200 ) return cbm_line_bad( 'There are already 200 waiting.' );
 	if ( $req['check'] ) return $o['later'] ? array( 'ok' => true ) : cbm_line_bad( 'Sending later is turned off in Settings.' );
-	$b = str_replace( "\r\n", "\n", $b ); if ( 'call' === $k ) { if ( ! $o['remind'] ) return cbm_line_bad( 'Reminders are turned off in Settings.' ); $wpdb->delete( $t, array( 'peer' => $p, 'dir' => 'rem' ) ); return array( 'id' => cbm_line_row( 'rem', $p, mb_substr( $b, 0, 300 ), 'wait', $at ) ); }
+	$b = str_replace( "\r\n", "\n", $b ); if ( 'call' === $k ) { if ( ! $o['remind'] ) return cbm_line_bad( 'Reminders are turned off in Settings.' ); $wpdb->delete( $t, array( 'peer' => $p, 'dir' => 'rem' ) ); $wpdb->delete( $t, array( 'peer' => $p, 'dir' => 'rmd' ) ); return array( 'id' => cbm_line_row( 'rem', $p, mb_substr( $b, 0, 300 ), 'wait', $at ) ); }
 	if ( 'text' === $k ) { if ( ! $o['later'] ) return cbm_line_bad( 'Sending later is turned off in Settings.' ); $has = ! empty( $req->get_file_params()['pic'] ); if ( ( '' === $b && ! $has ) || mb_strlen( $b ) > 1500 ) return cbm_line_bad( '' === $b ? 'Write a message first.' : 'That is too long for one text.' ); if ( cbm_line_blocked( $p ) ) return cbm_line_bad( 'You blocked this number. Unblock it first.' ); $pics = cbm_sms_pics_in( $req->get_file_params() ); if ( is_wp_error( $pics ) ) return $pics; if ( ( $old = (int) $req['old'] ) && ! $wpdb->delete( $t, array( 'id' => $old, 'dir' => 'que', 'peer' => $p ) ) ) return cbm_line_bad( 'The first one was already sent, so it could not be changed.', 404 );
 		$id = cbm_line_row( 'que', $p, $b, 'wait', $at ); if ( ! $id ) return cbm_line_bad( 'This could not be saved.', 500 ); if ( $pics ) $wpdb->update( $t, array( 'media' => wp_json_encode( $pics ) ), array( 'id' => $id ) );
 		if ( $at < time() + 130 ) cbm_class_bg( 'cbm_line_watch(130);' ); return array( 'id' => $id, 'at' => $at ); }
@@ -153,7 +155,7 @@ function cbm_line_watch( $sec = 65 ) {
 function cbm_line_due() {
 	global $wpdb; $t = cbm_sms_table(); $o = cbm_line(); if ( cb_ivr_quiet() ) return;
 	foreach ( $wpdb->get_results( $wpdb->prepare( "SELECT id, dir, peer, body, media FROM $t WHERE dir IN ('rem','que') AND created_at <= %s ORDER BY created_at LIMIT 50", gmdate( 'Y-m-d H:i:s' ) ), ARRAY_A ) as $x ) {
-		if ( ! $o[ 'rem' === $x['dir'] ? 'remind' : 'later' ] ) continue; if ( 'que' === $x['dir'] ) { cbm_line_que( $x ); continue; } if ( ! $wpdb->delete( $t, array( 'id' => $x['id'] ) ) ) continue;
+		if ( ! $o[ 'rem' === $x['dir'] ? 'remind' : 'later' ] ) continue; if ( 'que' === $x['dir'] ) { cbm_line_que( $x ); continue; } if ( ! $wpdb->update( $t, array( 'dir' => 'rmd' ), array( 'id' => $x['id'], 'dir' => 'rem' ) ) ) continue; // it stays on Home until Done
 		$n = cbm_ph_name( $x['peer'] ); $u = rawurlencode( $x['peer'] );
 		cbm_push_notify( 'texts', "Call $n", $x['body'] ?: 'You asked to be reminded. ' . cbm_sms_pretty( $x['peer'] ), "/#i/$u", 'rem' . $x['peer'] );
 	}
@@ -162,21 +164,23 @@ add_action( 'cbm_sched_tick', 'cbm_line_due', 42 );
 
 /* ---------- a text comes in: automatic answers, minyan list ---------- */
 function cbm_line_norm( $s ) { return trim( preg_replace( '/\s+/u', ' ', preg_replace( '/[^\p{L}\p{N}\s]+/u', ' ', mb_strtolower( (string) $s ) ) ) ); }
-function cbm_line_reserved() { return array( 'stop', 'stopall', 'unsubscribe', 'cancel', 'end', 'quit', 'start', 'unstop', 'yes', 'no', 'help', 'info', 'give', 'donate', 'donation', 'ok' ); }
+function cbm_line_reserved() { return array( 'stop', 'stopall', 'unsubscribe', 'cancel', 'end', 'quit', 'start', 'unstop', 'yes', 'no', 'help', 'info', 'give', 'donate', 'donation', 'ok', 'menu', 'back', 'exit', 'call me', 'callme', 'please call me', 'call me please' ); }
 function cbm_line_candles() { $t = cb_ivr_times(); return false !== strpos( $t, 'Chabad dot org' ) ? ( 'Candle lighting times: ' . cbl( 'site' ) ) : $t; }
 /** What to answer by itself: '' = nothing. */
 function cbm_line_reply( $peer, $body ) {
 	$o = cbm_line(); $n = cbm_line_norm( $body ); if ( '' === $n ) return ''; if ( '' !== $g = cbm_grp_word( $peer, $n ) ) return $g;
 	if ( $o['minyan'] ) { $w = cbm_line_norm( $o['mword'] ); if ( $n === $w || $n === "$w off" ) { $on = $n === $w; cbm_line_member( $peer, $on ); return $on ? "You are on our minyan list. We will text you when we need you. To leave the list, text " . strtoupper( $w ) . ' OFF.' : 'You are off our minyan list.'; } }
-	if ( $o['auto'] ) foreach ( $o['answers'] as $a ) if ( in_array( $n, array_map( 'cbm_line_norm', explode( ',', $a[0] ) ), true ) ) return str_replace( '{times}', cbm_line_candles(), $a[1] );
+	if ( $o['auto'] ) foreach ( $o['answers'] as $a ) if ( in_array( $n, array_map( 'cbm_line_norm', explode( ',', $a[0] ) ), true ) ) return cbm_live( $a[1], $peer );
 	return '';
 }
 add_action( 'cbm_sms_in', function ( $peer, $body, $at ) {
 	try {
 		if ( time() - strtotime( "$at UTC" ) > HOUR_IN_SECONDS || ! preg_match( '/^\+1\d{10}$/', $peer ) ) return;
+		if ( cbm_ask_in( $peer, $body ) || cbm_tmenu_in( $peer, $body ) ) return; // the answer to a question, a number after MENU (asks.php)
 		if ( cbm_give_in( $peer, $body ) ) return; // a donation (give.php)
+		if ( cbm_ask_words( $peer, $body ) ) return; // questions, MENU, CALL ME (asks.php)
 		$r = cbm_line_reply( $peer, $body ); $k = 'cbm_auto_' . md5( $peer ); $c = (int) get_transient( $k );
-		if ( '' !== $r && $c < 5 && ! cb_ivr_quiet() && cbm_sms_ready() ) { set_transient( $k, $c + 1, DAY_IN_SECONDS ); cbm_line_post( $peer, cbm_line_text( $r ) ); }
+		if ( '' !== $r && $c < 5 && ! cb_ivr_quiet() && cbm_sms_ready() ) { set_transient( $k, $c + 1, DAY_IN_SECONDS ); cbm_line_post( $peer, cbm_line_text( $r ), array(), 1 ); }
 		$m = cbm_line_minyan(); if ( $m['call'] && isset( $m['call']['asked'][ $peer ] ) && empty( $m['call']['told'] ) && $m['yes'] >= $m['call']['need'] ) { $x = get_option( 'cbm_line_minyan' ); $x['call']['told'] = 1; update_option( 'cbm_line_minyan', $x, false ); cbm_push_notify( 'texts', 'You have your minyan', $m['yes'] . ' said yes.', '/#minyan', 'minyan', true ); }
 	} catch ( Throwable $e ) { error_log( 'Chabad Line, answer: ' . $e->getMessage() ); }
 }, 10, 3 );
@@ -184,7 +188,7 @@ add_action( 'cbm_sms_in', function ( $peer, $body, $at ) {
 /* ---------- minyan call: only people who signed up (texted the word, or were added after saying yes) ----------
  * Option cbm_line_minyan: members {number: time}, call {at, body, need, asked {number: 1}}. Who answered is read from their texts. */
 function cbm_line_member( $p, $on ) { $m = (array) get_option( 'cbm_line_minyan', array() ); $m['members'] = $m['members'] ?? array(); if ( $on ) $m['members'][ $p ] = time(); else unset( $m['members'][ $p ] ); update_option( 'cbm_line_minyan', $m, false ); }
-function cbm_line_yes( $s ) { if ( preg_match( '/^\s*(\x{1F44D}|\x{2705})/u', $s ) ) return 'yes'; $n = cbm_line_norm( $s ); return preg_match( '/^(yes|yeah|yep|yea|y|sure|coming|ok|okay|i can|i m coming|im coming|i ll be there|on my way|כן)\b/u', $n ) ? 'yes' : ( preg_match( '/^(no|nope|n|sorry|can t|cant|cannot|i can t|i cant|not |לא)/u', $n ) ? 'no' : '' ); }
+function cbm_line_yes( $s ) { if ( preg_match( '/^\s*(\x{1F44D}|\x{2705})/u', $s ) ) return 'yes'; $n = cbm_line_norm( $s ); return preg_match( '/^(yes|yeah|yep|yea|y|sure|coming|ok|okay|i can|i m coming|im coming|i ll be there|on my way|כן)\b/u', $n ) ? 'yes' : ( preg_match( '/^(no|nope|n|sorry|can t|cant|cannot|i can t|i cant|not|לא)\b/u', $n ) ? 'no' : '' ); }
 function cbm_line_minyan() {
 	global $wpdb; $m = (array) get_option( 'cbm_line_minyan', array() ) + array( 'members' => array(), 'call' => null ); $c = $m['call']; if ( $c && time() - $c['at'] > 12 * HOUR_IN_SECONDS ) $c = null; $o = array(); $yes = 0; $said = array();
 	if ( $c ) foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT peer, body FROM ' . cbm_sms_table() . " WHERE dir = 'in' AND created_at >= %s ORDER BY created_at, id", gmdate( 'Y-m-d H:i:s', $c['at'] ) ), ARRAY_A ) as $x ) if ( isset( $c['asked'][ $x['peer'] ] ) && $a = cbm_line_yes( $x['body'] ) ) $said[ $x['peer'] ] = $a;
@@ -195,7 +199,7 @@ function cbm_line_minyan() {
 }
 function cbm_line_r_minyan( WP_REST_Request $req ) {
 	if ( 'GET' === $req->get_method() ) return cbm_line_minyan(); $do = (string) $req['do']; $p = cbm_sms_e164( $req['peer'] );
-	if ( ! cbm_line()['minyan'] ) return cbm_line_bad( 'The minyan call is turned off in Settings.' );
+	if ( ! cbm_line()['minyan'] ) return cbm_line_bad( 'Minyan request is turned off in Settings.' );
 	if ( 'add' === $do || 'remove' === $do ) { if ( ! cbm_call_ok( $p ) ) return cbm_line_bad( 'That does not look like a phone number.' ); if ( 'add' === $do && count( (array) ( get_option( 'cbm_line_minyan', array() )['members'] ?? array() ) ) >= 60 ) return cbm_line_bad( 'The list is full (60 people).' ); cbm_line_member( $p, 'add' === $do ); return cbm_line_minyan(); }
 	if ( 'close' === $do ) { $m = (array) get_option( 'cbm_line_minyan', array() ); unset( $m['call'] ); update_option( 'cbm_line_minyan', $m, false ); return cbm_line_minyan(); }
 	if ( 'ask' !== $do && 'tell' !== $do ) return cbm_line_bad( 'This could not be done.' );
@@ -205,7 +209,7 @@ function cbm_line_r_minyan( WP_REST_Request $req ) {
 	$to = array(); foreach ( $s['list'] as $x ) if ( ! $x['stop'] && ! cbm_line_blocked( $x['peer'] ) && ( 'ask' === $do ? $x['on'] : in_array( $x['said'], array( 'yes', 'wait' ), true ) ) ) $to[] = $x['peer'];
 	if ( ! $to ) { delete_transient( 'cbm_minyan_go' ); return cbm_line_bad( 'There is no one to text.' ); } @set_time_limit( 150 ); $m = (array) get_option( 'cbm_line_minyan', array() );
 	if ( 'ask' === $do ) { $m['call'] = array( 'at' => time(), 'body' => $b, 'need' => max( 1, min( 20, (int) $req['need'] ?: $s['need'] ) ), 'asked' => array_fill_keys( $to, 1 ) ); update_option( 'cbm_line_minyan', $m, false ); }
-	$ok = 0; foreach ( $to as $p ) if ( ! is_wp_error( cbm_line_post( $p, cbm_line_text( $b ) ) ) ) $ok++; delete_transient( 'cbm_minyan_go' ); return array( 'sent' => $ok, 'of' => count( $to ) ) + cbm_line_minyan();
+	$ok = 0; foreach ( $to as $p ) if ( ! is_wp_error( cbm_line_post( $p, cbm_line_text( $b ), array(), 1 ) ) ) $ok++; delete_transient( 'cbm_minyan_go' ); return array( 'sent' => $ok, 'of' => count( $to ) ) + cbm_line_minyan();
 }
 
 /* ---------- pause ----------

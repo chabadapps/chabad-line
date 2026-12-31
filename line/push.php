@@ -127,6 +127,7 @@ function cbm_push_keys_in( &$row, $sub ) {
 /** Queue a notification for every device that wants this kind, then wake them. */
 function cbm_push_notify( $kind, $title, $body, $url, $tag = '', $live = false, $only = null ) { // $only: just the devices of one person of the Chabad Line team ('' = the owner)
 	// $live: a call that is ringing now, never held
+	if ( 'texts' === $kind && function_exists( 'cbm_priv_push' ) && $p = cbm_priv_push( $url, $tag, $body, $live ) ) { $body = $p; $only = ''; } // a private conversation: no words, and only the owner
 	global $wpdb;
 	$woke = 0;
 	foreach ( cbm_push_subs() as $id => $s ) {

@@ -19,16 +19,20 @@ See it with made-up people: https://www.chabadapps.com/line/
 - **Calls** from your Chabad number, over the internet or by regular phone. Recording, phone hours and blocking.
 - **A dialer** that finds people by name or number while you type, with speed dial and key sounds.
 - **Your phone’s text size**, or your own text size, zoom, light or dark, and message color, in Settings.
-- **A phone menu you control from the app**, in the Call Flow tab. Turn any number on or off, change one sentence by typing or recording it, open submenus, and ring one phone or several at once: whoever takes the call first gets it. Announcements start and stop by themselves, or come back every year before a holiday, candle lighting times fill in by themselves, and you can try it all without calling.
-- **Pause calls**: every call or only one number of the menu, now, on a date or every week. The caller hears it ring as always and then your answering machine, and no phone rings on your side.
+- **A phone menu you control from the app**, in the Call Flow tab. Turn any number on or off, change one sentence by typing or recording it, open submenus, and ring one phone or several, at once or one after another. A number can also text the caller the address or a link, or take a request for a call back. Announcements start and stop by themselves, or come back every year before a holiday, candle lighting times fill in by themselves, you can try it all without calling, for any day and time, and *Check my Call Flow* lists problems in plain words.
+- **Pause calls**: every call or only one number of the menu, now, on a date or every week. The caller hears it ring as always and then your voicemail greeting, and no phone rings on your side.
 - **Donations by text.** You ask, the person answers with an amount, and the card they saved is charged. Without a saved card, or when someone texts GIVE, they get a link to a secure Stripe page. Callers can also type a card on the keypad. Gifts are saved in CiviCRM.
 - **Saved replies**, a list of who **still needs an answer**, and an **activity page** for you and each team member.
 - **Voicemail as text** and **call notes** with a to-do list, both made on your own server.
 - **A class line**: people call and press # for a live or a recorded class.
-- **Suggested replies** from Claude, with your own key, and a view-only connection for an AI assistant such as Claude or ChatGPT. You sign in to connect it, choose what it may see, can disconnect it any time, and see a list of everything it opened. Both are off until you turn them on.
+- **Help from Claude**, with your own key: suggested replies, warmer or shorter wording, translation, and a summary before a call. Everything happens only when you tap it, and nothing is sent by itself. Also a view-only connection for an AI assistant such as Claude or ChatGPT. You sign in to connect it, choose what it may see, can disconnect it any time, and see a list of everything it opened. Both are off until you turn them on.
 - **One text to everyone coming to an event**, with their first names.
 - **Thank-yous**: whoever gives is on Home, with the amount and the day, until you call and tap Done.
-- **Group texts**, **call lists** and a **minyan call**.
+- **Follow-ups**: one list of what must not be forgotten, on Home when it is time. **Not in touch** shows people you have not called or texted for a while.
+- **Group texts**, also with a question: who is coming, who can help, or a poll. The answers are counted. **Call lists**, with calls or personal texts, and a **minyan request**.
+- **Questions by text**: a word like MEZUZAH starts a few questions, and the answers go to Follow-ups. People can text MENU or CALL ME, and there is a short form for your website.
+- **Private conversations** that are hidden from team members, AI and your donor database.
+- **System status** checks your number, texting and more every hour, and tells you when something stops working.
 - **Team members** with their own sign-in.
 - One **summary after Shabbat** and a **weekly email with stats**.
 - **Checks Twilio’s signature** on every call and text, so no one can pretend to be a caller.

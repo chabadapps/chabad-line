@@ -58,8 +58,16 @@ Salesforce allows a number of requests a day. If it is used up, the app rests fo
 - **Home** shows who needs a response and today’s outreach. The lists come from the donor database in Setup; without one, Home shows only who needs a response and your own call list.
 - **Whoever gives is under Thank-yous on Home**, with the amount and the day, until you tap Done. This counts gifts in your donor database and gifts by text or phone in Chabad Line. A new gift can take 10 minutes to show. Monthly donors are there only after their first payment. To see them every month: Settings, *Donations*, *Monthly donors: every month*.
 - **Taking people off that list:** swipe right or tap ✓ when it is done or needs no reply, and swipe left to snooze. Someone who writes or calls again comes back by themselves. Snoozed people come back on the list without a notification.
-- **Suggested replies** are off until you add your own Claude key: Settings, *Claude and other AI*. The key is kept encrypted. When you tap *Suggest replies*, the last 20 messages of that one conversation and the person's first name go to Anthropic, which keeps them for 30 days. Nothing is sent to the person until you press send. It uses the model `claude-opus-5-6`, usually 1¢ or 2¢ each time, and another Claude model answers if that one declines.
-- **Connect an AI assistant** is off too. Turn it on in Settings, *Claude and other AI*, and add the address it shows in Claude or ChatGPT as a connector. The address is not a secret: the assistant sends you to your own line, where you sign in, choose what it may see (people, conversations, and private notes, which start off) and when its access ends. Only the owner can do this, not a team member. Each assistant has its own access, which *Disconnect* ends right away, and *What was opened* lists everything it looked at in the last 90 days. It can't send, call or change anything. Your line needs https for this. An older private address no longer works: connect once more.
+- **Suggested replies** are off until you add your own Claude key: Settings, *AI features*. The key is kept encrypted. When you tap *Suggest replies*, the last 20 messages of that one conversation and the person's first name go to Anthropic, which keeps them for 30 days. Nothing is sent to the person until you press send. It uses the model `claude-opus-5-6`, usually 1¢ or 2¢ each time, and another Claude model answers if that one declines. You can choose the fast model `claude-haiku-5-5` instead, for less than ¼¢.
+- **More help from Claude**, each with its own switch: *Improve my words* and *Translate* (under + in a conversation) send only that text. *Sum up before a call* (on Details) sends the last 60 texts and voicemails with that person and their first name. Your notes go along only when *Also read my notes* is on. A conversation you made private is never sent.
+- **Connect an AI assistant** is off too. Turn it on in Settings, *AI features*, and add the address it shows in Claude or ChatGPT as a connector. The address is not a secret: the assistant sends you to your own line, where you sign in, choose what it may see (people, conversations, and private notes, which start off) and when its access ends. Only the owner can do this, not a team member. Each assistant has its own access, which *Disconnect* ends right away, and *What was opened* lists everything it looked at in the last 90 days. It can't send, call or change anything. Your line needs https for this. An older private address no longer works: connect once more.
+
+## Follow-ups, questions by text and the website form
+
+- **Follow-ups** are on from the start: Settings, *Community tools*. You get a notification when it is time, never on Shabbat or Yom Tov.
+- **Questions by text**, **MENU** and **CALL ME** are off until you turn them on in Settings, *Messaging*. There are ready-made questions for a mezuzah, shofar, megillah, menorah, matzah, a Shabbat meal and a visit, and you can write your own. They need a registered number.
+- **Website form**: Settings, *Community tools*. It gives you a link (`/ask`) and a line of code for your own website. What people write goes to Follow-ups, and no text is sent.
+- **Your address** (Settings, *Messaging*) fills in `{address}` in replies and answers.
 
 ## Sending videos and voice messages
 
@@ -83,6 +91,41 @@ A saved card is charged only when that person answers your text with an amount, 
 Without the voice, Twilio’s voice says what you type in the Call Flow tab. With voicemail as text installed, one recording of a whole greeting can also be cut into its parts for you.
 
 It needs Python 3.10 or newer with `venv` (on Ubuntu and Debian: `sudo apt install python3-venv`). Run it as the user the website runs as. If you set `CBL_DATA` in `config.php`, add that folder at the end.
+
+## A spare greeting, for when your website is down
+
+Twilio asks your website what to do with every call. When the website does not answer, callers hear an error. A spare greeting is kept at Twilio itself, so it works then too: the caller hears a few words and can leave a message. It rings no phone, so it is also right on Shabbat and Yom Tov.
+
+1. In the [Twilio Console](https://www.twilio.com/console/runtime/twiml-bins), open *TwiML Bins* (under *Developer tools*) and make a new one. Name it `Spare goodbye`, put this in, and press *Create*:
+
+   ```xml
+   <?xml version="1.0" encoding="UTF-8"?>
+   <Response>
+     <Say voice="Polly.Joanna-Neural">Thank you. Goodbye.</Say>
+     <Hangup/>
+   </Response>
+   ```
+
+2. Open it again and copy its URL.
+3. Make a second one, named `Spare greeting`. Put in your own name, and the URL you copied in place of `PASTE-THE-URL-HERE`:
+
+   ```xml
+   <?xml version="1.0" encoding="UTF-8"?>
+   <Response>
+     <Say voice="Polly.Joanna-Neural">Thank you for calling Chabad House. We cannot come to the phone right now. Please leave your name, your number and a message after the tone, and we will call you back. If anyone is in danger, please hang up and call 9 1 1.</Say>
+     <Record action="PASTE-THE-URL-HERE" maxLength="240" timeout="6" finishOnKey="#" playBeep="true"/>
+   </Response>
+   ```
+
+   Without the first one, the greeting would begin again after every message.
+4. Copy the URL of `Spare greeting`. Open your phone number in Twilio, and under *Voice* find what to do when the *primary handler fails*. Choose *Webhook*, paste the URL, and save. Do not change *A call comes in*: that stays your own website.
+5. In the app, open *System status*. *Spare greeting* now says *Working*.
+
+**Good to know**
+
+- Messages left there are only in Twilio, with the call recordings. They do not come to Voicemail in the app, and there is no notification. After your website was down, look there.
+- To try it, buy a second number for a day and let its calls go straight to `Spare greeting`. Do not switch your website off for it.
+- Twilio changes its Console now and then, so a button may have a slightly different name.
 
 ## Texting in the United States
 

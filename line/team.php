@@ -31,7 +31,7 @@ function cbs_who() { $m = cbs_me(); return $m ? $m['id'] : ''; }
 /* ---------- who sees what ---------- */
 function cbs_assign() { $a = get_option( 'cbs_assign', array() ); return is_array( $a ) ? $a : array(); }
 function cbs_to( $peer ) { return (string) ( cbs_assign()[ $peer ]['to'] ?? '' ); }
-function cbs_sees( $peer ) { $m = cbs_me(); $peer = (string) $peer; if ( ! $m ) return true; if ( '' === $peer || cbm_line_blocked( $peer ) ) return false; return $m['all'] || cbs_to( $peer ) === $m['id']; }
+function cbs_sees( $peer ) { $m = cbs_me(); $peer = (string) $peer; if ( ! $m ) return true; if ( '' === $peer || cbm_line_blocked( $peer ) || cbm_priv( $peer ) ) return false; return $m['all'] || cbs_to( $peer ) === $m['id']; }
 function cbs_row_peer( $id, $dirs ) { global $wpdb; return (string) $wpdb->get_var( $wpdb->prepare( 'SELECT peer FROM ' . cbm_sms_table() . " WHERE id = %d AND dir IN ($dirs)", (int) $id ) ); } // $dirs: fixed text from this file
 /** Permission for the routes that helpers may use. Anything not listed here is refused. */
 function cbs_can( WP_REST_Request $q ) {
@@ -41,6 +41,7 @@ function cbs_may( $q, $m ) {
 	$g = 'GET' === $q->get_method(); $r = substr( $q->get_route(), strlen( '/cbmail/v1/sms' ) );
 	switch ( $r ) {
 		case '': case '/calls': case '/contacts': return $g;
+		case '/find': return $g; case '/fill': return ! $g && cbs_sees( $q['peer'] );
 		case '/thread': return $g && cbs_sees( $q['peer'] );
 		case '/people': return $g && $m['all'];
 		case '/media': return $g && cbs_sees( cbs_row_peer( $q['id'], "'in','out','grp'" ) );
@@ -95,10 +96,11 @@ function cbs_r_assign( WP_REST_Request $q ) {
 	global $wpdb; $p = (string) $q['peer']; $to = (string) $q['to']; if ( ! cbm_line()['team'] ) return cbm_line_bad( 'The shared inbox is turned off in Settings.' );
 	if ( ! cbs_peer_ok( $p ) || ( '' !== $to && 'me' !== $to && ! isset( cbs_staff()[ $to ] ) ) ) return cbm_line_bad( 'This could not be done.' );
 	$a = cbs_assign(); $was = (string) ( $a[ $p ]['to'] ?? '' ); if ( $was === $to ) return array( 'to' => $to ); $by = cbs_name( cbs_who() ); $n = cbm_ph_name( $p );
-	cbs_row( 'asg', $p, '' === $to ? "$by marked it done" : ( $to === ( cbs_who() ?: 'me' ) ? "$by took it" : "$by gave it to " . cbs_name( $to ) ) );
+	cbs_row( 'asg', $p, '' === $to ? ( $q['done'] ? "$by marked it done" : "$by removed the assignment" ) : ( $to === ( cbs_who() ?: 'me' ) ? "$by took it" : "$by assigned it to " . cbs_name( $to ) ) );
 	if ( '' === $to ) unset( $a[ $p ] ); else $a[ $p ] = array( 'to' => $to, 'at' => time() ); update_option( 'cbs_assign', $a, false );
-	if ( '' === $to ) cbs_tell( 'me', "$by is done with $n", 'The conversation is marked done.', $p );
-	else cbs_tell( $to, "$by gave you a conversation", $n . ( ( $l = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT body FROM ' . cbm_sms_table() . " WHERE peer = %s AND dir = 'in' ORDER BY id DESC LIMIT 1", $p ) ) ) ? ": $l" : '' ), $p );
+	if ( '' === $to && $q['done'] ) { $l = cbm_rp_done(); $l[ $p ] = time(); update_option( 'cbm_wait_done', $l, false ); cbs_tell( 'me', "$by is done with $n", 'The conversation is marked done.', $p ); }
+	elseif ( '' === $to ) cbs_tell( 'me', "$by gave back $n", 'It is no longer assigned to anyone.', $p );
+	else cbs_tell( $to, "$by assigned you a conversation", $n . ( ( $l = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT body FROM ' . cbm_sms_table() . " WHERE peer = %s AND dir = 'in' ORDER BY id DESC LIMIT 1", $p ) ) ) ? ": $l" : '' ), $p );
 	return array( 'to' => $to );
 }
 /** May this device of a helper get this notification? Only new texts (s...) and voicemails (v...), of conversations they see and nobody else has. */

@@ -8,7 +8,7 @@
  * Twilio login: cb_ivr_cred() in mu-plugin menu.php (file outside the web root). Table {prefix}cbm_sms.
  */
 if ( ! defined( 'ABSPATH' ) ) exit;
-require_once __DIR__ . '/trash.php'; require_once __DIR__ . '/calls.php'; require_once __DIR__ . '/phone.php'; require_once __DIR__ . '/voicemail-text.php'; require_once __DIR__ . '/book.php'; require_once __DIR__ . '/line.php'; require_once __DIR__ . '/record.php'; require_once __DIR__ . '/team.php'; require_once __DIR__ . '/notes.php'; require_once __DIR__ . '/calllist.php'; require_once __DIR__ . '/class.php'; require_once __DIR__ . '/report.php'; require_once __DIR__ . '/groups.php'; require_once __DIR__ . '/give.php'; require_once __DIR__ . '/home.php'; require_once __DIR__ . '/connect.php'; require_once __DIR__ . '/menu-tab.php'; // names from the phone's contacts
+require_once __DIR__ . '/trash.php'; require_once __DIR__ . '/calls.php'; require_once __DIR__ . '/phone.php'; require_once __DIR__ . '/voicemail-text.php'; require_once __DIR__ . '/book.php'; require_once __DIR__ . '/line.php'; require_once __DIR__ . '/record.php'; require_once __DIR__ . '/team.php'; require_once __DIR__ . '/notes.php'; require_once __DIR__ . '/calllist.php'; require_once __DIR__ . '/class.php'; require_once __DIR__ . '/report.php'; require_once __DIR__ . '/groups.php'; require_once __DIR__ . '/give.php'; require_once __DIR__ . '/home.php'; require_once __DIR__ . '/connect.php'; require_once __DIR__ . '/status.php'; require_once __DIR__ . '/community.php'; require_once __DIR__ . '/asks.php'; require_once __DIR__ . '/aitools.php'; require_once __DIR__ . '/menu-tab.php'; // names from the phone's contacts
 
 function cbm_sms_table() { global $wpdb; return $wpdb->prefix . 'cbm_sms'; }
 function cbm_sms_cred() { return function_exists( 'cbl_twilio' ) ? cbl_twilio() : array(); }
@@ -119,6 +119,7 @@ function cbm_sms_take( $sid, $from, $body, $media, $at, $tell = true ) {
 	$to  = function_exists( 'cb_ivr_opt' ) ? cb_ivr_opt( 'email' ) : '';
 	$url = cbs_url( '#c/' . rawurlencode( $peer ) );
 	cbm_push_notify( 'texts', $who, wp_html_excerpt( $txt, 300, '…' ), '/#c/' . rawurlencode( $peer ), 's' . $peer );
+	if ( cbm_priv( $peer ) ) $txt = '(A private conversation: open the app to read it.)';
 	if ( $to ) wp_mail( $to, sanitize_text_field( "Text message from $who" ), ( "New text message to the Chabad number, " . cbl( 'pnum' ) . ".\n\nFrom: " ) . ( $n ? "$n, " : ( $may ? "Possibly $may, " : '' ) ) . "$num\nTime: " . get_date_from_gmt( $at, 'l, F j, g:i A' ) . "\n\n$txt\n" . ( $media ? "\nPictures or files: " . count( $media ) . " (open the conversation to see them)\n" : '' ) . "\nOpen the conversation in Chabad Line:\n$url\n\nReplying to this email does not reach the person who texted." );
 	do_action( 'cbm_sms_in', $peer, $body, $at ); // automatic answers, minyan (line-more.php)
 	return true;
@@ -165,7 +166,7 @@ function cbm_sms_r_status( WP_REST_Request $req ) {
 
 function cbm_sms_unread() { global $wpdb; return '1' === get_option( 'cbm_sms_db' ) ? (int) $wpdb->get_var( 'SELECT COUNT(DISTINCT peer) FROM ' . cbm_sms_table() . " WHERE dir = 'in' AND is_read = 0" ) : 0; }
 function cbm_sms_row( $x ) {
-	return ( 'in' === $x['dir'] && isset( $x['is_read'] ) && ! $x['is_read'] ? array( 'nw' => 1 ) : array() ) + array( 'id' => (int) $x['id'], 'dir' => 'grp' === $x['dir'] ? 'out' : $x['dir'], 'body' => $x['body'], 'media' => (array) json_decode( $x['media'], true ), 'status' => $x['status'], 'sec' => in_array( $x['dir'], array( 'cal', 'cin' ), true ) ? (int) $x['error'] : 0, 'why' => in_array( $x['status'], array( 'failed', 'undelivered' ), true ) ? ( cbm_sms_why( (int) $x['error'] ) ?: 'Not delivered.' ) : '', 'at' => str_replace( ' ', 'T', $x['created_at'] ) . 'Z' ) + ( '' !== ( $x['subj'] ?? '' ) ? array( 'subj' => $x['subj'] ) : array() ) + ( 'grp' === $x['dir'] ? array( 'grp' => cbm_grp_all()[ $x['who'] ]['name'] ?? 'a group' ) : array() ) + ( 'grp' !== $x['dir'] && ! empty( $x['who'] ) || in_array( $x['dir'], array( 'cmt', 'asg' ), true ) ? array( 'by' => cbs_name( (string) $x['who'] ), 'mine' => (string) $x['who'] === cbs_who() ) : array() );
+	return ( 'in' === $x['dir'] && isset( $x['is_read'] ) && ! $x['is_read'] ? array( 'nw' => 1 ) : array() ) + ( ! empty( $x['auto'] ) ? array( 'auto' => 1 ) : array() ) + array( 'id' => (int) $x['id'], 'dir' => 'grp' === $x['dir'] ? 'out' : $x['dir'], 'body' => $x['body'], 'media' => (array) json_decode( $x['media'], true ), 'status' => $x['status'], 'sec' => in_array( $x['dir'], array( 'cal', 'cin' ), true ) ? (int) $x['error'] : 0, 'why' => in_array( $x['status'], array( 'failed', 'undelivered' ), true ) ? ( cbm_sms_why( (int) $x['error'] ) ?: 'Not delivered.' ) : '', 'at' => str_replace( ' ', 'T', $x['created_at'] ) . 'Z' ) + ( '' !== ( $x['subj'] ?? '' ) ? array( 'subj' => $x['subj'] ) : array() ) + ( 'grp' === $x['dir'] ? array( 'grp' => cbm_grp_all()[ $x['who'] ]['name'] ?? 'a group' ) : array() ) + ( 'grp' !== $x['dir'] && ! empty( $x['who'] ) || in_array( $x['dir'], array( 'cmt', 'asg' ), true ) ? array( 'by' => cbs_name( (string) $x['who'] ), 'mine' => (string) $x['who'] === cbs_who() ) : array() );
 }
 function cbm_sms_ready() { global $wpdb; return (bool) $wpdb->get_var( 'SELECT id FROM ' . cbm_sms_table() . " WHERE dir IN ('out','tou','del') AND status IN ('delivered', 'read') LIMIT 1" ); } // replies reach people (the number is registered)
 function cbm_sms_r_list( WP_REST_Request $req ) {
@@ -178,9 +179,9 @@ function cbm_sms_r_list( WP_REST_Request $req ) {
 }
 function cbm_sms_r_thread( WP_REST_Request $req ) {
 	global $wpdb; $p = (string) $req['peer']; $t = cbm_sms_table();
-	$rows = array_reverse( $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $t WHERE peer = %s AND dir NOT IN ('tin','tou','tgr','del') ORDER BY created_at DESC, id DESC LIMIT 300", $p ), ARRAY_A ) );
+	$rows = array_reverse( $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $t WHERE peer = %s AND dir NOT IN ('tin','tou','tgr','del','rmd','rmx') ORDER BY created_at DESC, id DESC LIMIT 300", $p ), ARRAY_A ) );
 	if ( $req['seen'] && $rows ) $wpdb->query( $wpdb->prepare( "UPDATE $t SET is_read = 1 WHERE dir = 'in' AND peer = %s AND is_read = 0 AND id <= %d", $p, max( array_column( $rows, 'id' ) ) ) );
-	return array( 'peer' => $p, 'brief' => $req['brief'] ? cbm_line_brief( $p ) : '', 'blocked' => 'private' !== $p && cbm_line_blocked( $p ), 'name' => $n = cbm_sms_names( array( $p ) )[ $p ] ?? '', 'maybe' => cbm_sms_maybe( $p ), 'asked' => ! empty( cbm_sms_guesses()[ $p ]['ok'] ), 'shared' => $n ? array() : array_values( cbm_sms_holders( $p ) ), 'num' => cbm_sms_pretty( $p ), 'items' => array_map( 'cbm_sms_row', $rows ), 'unread' => cbm_sms_unread() );
+	return array( 'peer' => $p, 'priv' => cbm_priv( $p ) ? 1 : 0, 'near' => cbm_near( $p ), 'brief' => $req['brief'] ? cbm_line_brief( $p ) : '', 'blocked' => 'private' !== $p && cbm_line_blocked( $p ), 'name' => $n = cbm_sms_names( array( $p ) )[ $p ] ?? '', 'maybe' => cbm_sms_maybe( $p ), 'asked' => ! empty( cbm_sms_guesses()[ $p ]['ok'] ), 'shared' => $n ? array() : array_values( cbm_sms_holders( $p ) ), 'num' => cbm_sms_pretty( $p ), 'items' => array_map( 'cbm_sms_row', $rows ), 'unread' => cbm_sms_unread() );
 }
 /** Pinned and archived conversations: {number: {pin, arch}}. A new text brings an archived conversation back to the list. */
 function cbm_sms_marks() { return (array) get_option( 'cbm_sms_marks', array() ); }

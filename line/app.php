@@ -40,7 +40,7 @@ function cbs_app( $extra ) {
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.cbsInstall = e; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});</script>
 <?php if ( ! cbs_me() ) : ?><script src="<?php echo esc_url( $u . 'menu.js?ver=' . filemtime( $d . 'menu.js' ) ); ?>"></script><script src="<?php echo esc_url( $u . 'home.js?ver=' . filemtime( $d . 'home.js' ) ); ?>"></script>
-<?php endif; ?><script src="<?php echo esc_url( $u . 'chat.js?ver=' . filemtime( $d . 'chat.js' ) ); ?>"></script><script src="<?php echo esc_url( $u . 'messages.js?ver=' . filemtime( $d . 'messages.js' ) ); ?>"></script>
+<?php endif; ?><script src="<?php echo esc_url( $u . 'community.js?ver=' . filemtime( $d . 'community.js' ) ); ?>"></script><script src="<?php echo esc_url( $u . 'chat.js?ver=' . filemtime( $d . 'chat.js' ) ); ?>"></script><script src="<?php echo esc_url( $u . 'messages.js?ver=' . filemtime( $d . 'messages.js' ) ); ?>"></script>
 </body></html>
 <?php
 }
@@ -50,7 +50,7 @@ function cbs_manifest() {
 	$i = function ( $n, $size, $p ) { return array( 'src' => cbs_icon( $n ), 'sizes' => "{$size}x{$size}", 'type' => 'image/png', 'purpose' => $p ); };
 	echo wp_json_encode( array( 'id' => '/', 'name' => 'Chabad Line', 'short_name' => 'Chabad Line', 'description' => ( 'Calls and text messages.' ), 'start_url' => '/', 'scope' => '/', 'display' => 'standalone', 'background_color' => '#f0f4f9', 'theme_color' => '#f0f4f9',
 		'icons' => array( $i( '192', 192, 'any' ), $i( '512', 512, 'any' ), $i( 'maskable-432', 432, 'maskable' ), $i( 'maskable-1024', 1024, 'maskable' ) ),
-		'shortcuts' => array( array( 'name' => 'Start chat', 'url' => '/#new', 'icons' => array( $i( '96', 96, 'any' ) ) ) ) ), JSON_UNESCAPED_SLASHES );
+		'shortcuts' => array( array( 'name' => 'New message', 'url' => '/#new', 'icons' => array( $i( '96', 96, 'any' ) ) ) ) ), JSON_UNESCAPED_SLASHES );
 	exit;
 }
 

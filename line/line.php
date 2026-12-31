@@ -11,12 +11,12 @@ function cbm_line() {
 	return array_merge( array( 'hours' => 0, 'from' => '09:00', 'to' => '21:00', 'days' => '0123456', 'urgent' => 1, 'back' => 0, 'who' => 'texted', 'text' => ( cbl( 'org' ) . ': Sorry we missed your call. How can we help?' ), 'civi' => 1, 'block' => 1, 'hidden' => 0,
 		'pause' => 0, 'brief' => 1, 'digest' => 1, 'week' => 1, 'today' => 1, 'todayat' => '10:00', 'notes' => 1, 'remind' => 1, 'later' => 1, 'otp' => 1, 'morning' => '10:00', 'evening' => '20:00', 'auto' => 0, 'rec' => 1, 'recall' => 0, 'rectell' => 0, 'ai' => 1, 'lists' => 1, 'givemonthly' => 0, 'team' => 1, 'class' => 1, 'classrec' => 1, 'classmute' => 1, 'classnext' => '', 'groups' => 1, 'report' => 1, 'reportto' => cbl( 'email' ),
 		'answers' => array( array( 'candles, candle lighting, shabbat times, shabbos times', '{times}' ), array( 'address, where are you', cbl( 'where' ) ) ),
-		'suggest' => 1, 'subjects' => 'Happy Birthday, Check In, Thank You',
+		'follow' => 1, 'goal' => 0, 'goalper' => 'day', 'address' => '', 'asks' => 0, 'tmenu' => 0, 'callme' => 0, 'webform' => 0, 'suggest' => 1, 'aipolish' => 1, 'aitr' => 1, 'aibrief' => 1, 'ainotes' => 0, 'aimodel' => 'best', 'subjects' => 'Happy Birthday, Check In, Thank You',
 		'give' => 0, 'giveask' => 'Hi {first}, would you like to be a partner in our work with a donation?', 'giveto' => 'givewp', 'giveurl' => '', 'givephone' => 0, 'givecon' => '',
 		'replies' => array( 'Thank you! I will get back to you soon.', 'I am in a meeting. May I call you later?', 'You are always welcome. Would you like to join us this Shabbat?' ),
 		'minyan' => 0, 'mword' => 'minyan', 'mneed' => 1, 'mtext' => ( cbl( 'org' ) . ': We need a tenth for a minyan today. Can you come? Reply YES or NO.' ) ), (array) get_option( 'cbm_line', array() ) );
 }
-function cbm_line_now() { return new DateTimeImmutable( 'now', new DateTimeZone( cbl( 'tz' ) ) ); }
+function cbm_line_now() { return $GLOBALS['cbm_menu_at'] ?? new DateTimeImmutable( 'now', new DateTimeZone( cbl( 'tz' ) ) ); }
 
 /* ---------- office hours ---------- */
 function cbm_line_shut( ?DateTimeImmutable $now = null ) {
@@ -80,7 +80,7 @@ function cbm_line_back_run() {
 		$do = cbm_line_back_do( $sid, $b, cbm_line_now(), $quiet ); if ( 'wait' === $do ) continue;
 		$l2 = (array) get_option( 'cbm_line_back', array() ); unset( $l2[ $sid ] ); update_option( 'cbm_line_back', $l2, false ); // first taken off the list, so it is never sent twice
 		if ( 'send' !== $do ) continue;
-		cbm_line_post( $b['p'], cbm_line_text( cbm_line()['text'] ) );
+		cbm_line_post( $b['p'], cbm_line_text( cbm_line()['text'] ), array(), 1 );
 	}
 }
 add_action( 'cbm_sched_tick', 'cbm_line_back_run', 38 ); // after cbm_ph_sync (37), which finds out how calls ended
@@ -105,7 +105,7 @@ function cbm_line_crm_run() {
 	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $t WHERE crm = 0 AND peer <> 'private' AND created_at > %s ORDER BY id LIMIT 200", gmdate( 'Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS ) ), ARRAY_A );
 	if ( ! $rows || ! cbm_civi() ) return 0; $who = array(); $days = array(); $n = 0; $e = function ( $s ) { return nl2br( esc_html( $s ) ); };
 	foreach ( $rows as $x ) try {
-		if ( in_array( $x['dir'], array( 'rem', 'que', 'cmt', 'asg', 'cls', 'tin', 'tou', 'tgr', 'del' ), true ) ) continue; $p = $x['peer']; if ( cbm_line_blocked( $p ) ) { $wpdb->update( $t, array( 'crm' => -1 ), array( 'id' => $x['id'] ) ); continue; }
+		if ( in_array( $x['dir'], array( 'rem', 'rmd', 'rmx', 'que', 'cmt', 'asg', 'cls', 'tin', 'tou', 'tgr', 'del' ), true ) ) continue; $p = $x['peer']; if ( cbm_line_blocked( $p ) || cbm_priv( $p ) ) { $wpdb->update( $t, array( 'crm' => -1 ), array( 'id' => $x['id'] ) ); continue; }
 		if ( ! isset( $who[ $p ] ) ) $who[ $p ] = cbm_sms_holders( $p ); if ( 1 !== count( $who[ $p ] ) ) { if ( 'grp' === $x['dir'] ) $wpdb->update( $t, array( 'crm' => -1 ), array( 'id' => $x['id'] ) ); continue; } /* a text to a whole group would fill these 200 places */ $cid = (int) key( $who[ $p ] ); $s = (int) $x['error'];
 		if ( 'nte' === $x['dir'] || 'ain' === $x['dir'] ) { $a = (int) \Civi\Api4\Note::create( false )->setValues( array( 'entity_table' => 'civicrm_contact', 'entity_id' => $cid, 'subject' => 'Chabad Line', 'note' => 'ain' === $x['dir'] ? cbm_an_text( $x['body'] ) : $x['body'] ) )->execute()->first()['id']; $wpdb->update( $t, array( 'crm' => $a ), array( 'id' => $x['id'] ) ); $n++; continue; }
 		$age = time() - strtotime( $x['created_at'] . ' UTC' );
@@ -132,17 +132,21 @@ function cbm_line_crm_run() {
 add_action( 'cbm_sched_tick', 'cbm_line_crm_run', 100 ); // after the voicemail texts (99)
 
 /* ---------- Settings ---------- */
+/** Which numbers of the menu are urgent: "9, Urgent rabbinical assistance". */
+function cbm_line_urgent() { if ( ! cbm_menu_on() ) return array( '9' ); $o = array(); $d = cbm_line_now()->format( 'Y-m-d' ); foreach ( cbm_menu()['menus'] as $m ) foreach ( $m['items'] as $x ) if ( 'key' === $x['k'] && ! empty( $x['urgent'] ) && 'ring' === ( $x['do'] ?? '' ) && cbm_menu_live( $x, $d ) ) $o[] = $x['key'] . ', ' . $x['name']; return $o; }
 function cbm_line_state() {
 	$o = cbm_line(); $n = cbm_sms_names( array_keys( cbm_line_list() ) ); $l = array(); foreach ( cbm_line_list() as $p => $at ) $l[] = array( 'peer' => $p, 'name' => $n[ $p ] ?? '', 'num' => cbm_sms_pretty( $p ) );
-	return array( 'pause' => cbm_pause_until(), 'pauses' => cbm_pause_list(), 'team' => cbs_team(), 'teamon' => (int) $o['team'] ) + $o + array( 'ckey' => cbm_menu_class_key(), 'list' => $l, 'wait' => cbm_line_waiting(), 'ready' => cbm_sms_ready() ) + cbm_give_info() + cbm_ai_info() + array( 'now' => cb_ivr_quiet() ? 'quiet' : ( cbm_line_paused() ? 'paused' : ( cbm_line_shut() ? 'shut' : 'open' ) ) );
+	return array( 'pause' => cbm_pause_until(), 'pauses' => cbm_pause_list(), 'team' => cbs_team(), 'teamon' => (int) $o['team'] ) + $o + array( 'ckey' => cbm_menu_on() ? cbm_menu_class_key() : 'the pound key', 'urg' => cbm_line_urgent(), 'list' => $l, 'wait' => cbm_line_waiting(), 'logfrom' => (string) get_option( 'cbm_log_from', '' ), 'ready' => cbm_sms_ready() ) + cbm_give_info() + cbm_asks_info() + cbm_ai_info() + array( 'now' => cb_ivr_quiet() ? 'quiet' : ( cbm_line_paused() ? 'paused' : ( cbm_line_shut() ? 'shut' : 'open' ) ) );
 }
 function cbm_line_r_save( WP_REST_Request $req ) {
 	$k = (string) $req['k']; $v = trim( (string) $req['v'] ); $o = (array) get_option( 'cbm_line', array() ); $bad = new WP_Error( 'cbm', 'This could not be saved.', array( 'status' => 400 ) );
-	if ( in_array( $k, array( 'hours', 'urgent', 'back', 'civi', 'block', 'hidden', 'brief', 'digest', 'week', 'today', 'notes', 'remind', 'later', 'otp', 'auto', 'minyan', 'rec', 'recall', 'rectell', 'ai', 'lists', 'givemonthly', 'team', 'class', 'classrec', 'classmute', 'groups', 'report', 'give', 'givephone', 'suggest' ), true ) ) $v = '1' === $v ? 1 : 0;
+	if ( in_array( $k, array( 'hours', 'urgent', 'back', 'civi', 'block', 'hidden', 'brief', 'digest', 'week', 'today', 'notes', 'remind', 'later', 'otp', 'auto', 'minyan', 'rec', 'recall', 'rectell', 'ai', 'lists', 'givemonthly', 'team', 'class', 'classrec', 'classmute', 'groups', 'report', 'give', 'givephone', 'suggest', 'follow', 'asks', 'tmenu', 'callme', 'webform', 'aipolish', 'aitr', 'aibrief', 'ainotes' ), true ) ) $v = '1' === $v ? 1 : 0;
 	elseif ( in_array( $k, array( 'from', 'to', 'todayat', 'morning', 'evening' ), true ) ) { if ( ! preg_match( '/^([01]\d|2[0-3]):[0-5]\d$/', $v ) ) return $bad; }
 	elseif ( 'days' === $k ) { if ( ! preg_match( '/^0?1?2?3?4?5?6?$/', $v ) ) return $bad; }
 	elseif ( 'reportto' === $k ) { $v = sanitize_email( $v ); if ( ! is_email( $v ) ) return cbm_line_bad( 'Please check the email address.' ); }
 	elseif ( 'subjects' === $k ) { $v = array(); foreach ( explode( ',', (string) $req['v'] ) as $a ) { $a = mb_substr( trim( sanitize_text_field( $a ) ), 0, 40 ); if ( '' !== $a ) $v[] = $a; } $v = implode( ', ', array_slice( array_unique( $v ), 0, 8 ) ); }
+	elseif ( 'aimodel' === $k ) { if ( ! in_array( $v, array( 'best', 'fast' ), true ) ) return $bad; }
+	elseif ( 'goal' === $k ) { $v = (int) $v; if ( $v < 0 || $v > 200 ) return $bad; } elseif ( 'goalper' === $k ) { if ( ! in_array( $v, array( 'day', 'week' ), true ) ) return $bad; } elseif ( 'address' === $k ) { $v = sanitize_text_field( $v ); if ( mb_strlen( $v ) > 160 ) return cbm_line_bad( 'That is too long (160 letters at most).' ); }
 	elseif ( 'classnext' === $k ) { $v = sanitize_text_field( $v ); if ( mb_strlen( $v ) > 120 ) return cbm_line_bad( 'That is too long (120 letters at most).' ); }
 	elseif ( 'giveto' === $k ) { if ( ! in_array( $v, array( 'givewp', 'civi', 'none' ), true ) ) return $bad; }
 	elseif ( 'giveurl' === $k ) { $v = esc_url_raw( $v ); if ( '' !== $v && ! preg_match( '#^https://[^/\s]+#', $v ) ) return cbm_line_bad( 'Please check the address. It starts with https://' ); }
@@ -150,11 +154,11 @@ function cbm_line_r_save( WP_REST_Request $req ) {
 	elseif ( 'replies' === $k ) { $l = json_decode( $v, true ); if ( ! is_array( $l ) || count( $l ) > 20 ) return cbm_line_bad( 'At most 20 saved replies.' ); $v = array(); foreach ( $l as $a ) { $x = trim( sanitize_textarea_field( (string) $a ) ); if ( mb_strlen( $x ) > 600 ) return cbm_line_bad( 'That is too long (600 letters at most).' ); if ( '' !== $x ) $v[] = $x; } }
 	elseif ( 'who' === $k ) { if ( ! in_array( $v, array( 'texted', 'all' ), true ) ) return $bad; }
 	elseif ( 'mneed' === $k ) { $v = (int) $v; if ( $v < 1 || $v > 20 ) return $bad; }
-	elseif ( 'mword' === $k ) { $v = cbm_line_norm( $v ); if ( ! preg_match( '/^[\p{L}\p{N}]{3,20}$/u', $v ) || in_array( $v, cbm_line_reserved(), true ) ) return cbm_line_bad( 'Please choose one other word, 3 to 20 letters.' ); }
+	elseif ( 'mword' === $k ) { $v = cbm_line_norm( $v ); if ( ! preg_match( '/^[\p{L}\p{N}]{3,20}$/u', $v ) || in_array( $v, cbm_line_reserved(), true ) ) return cbm_line_bad( 'Please choose one other word, 3 to 20 letters.' ); if ( $b = cbm_words_bad( array( $v ), 'mword' ) ) return cbm_line_bad( $b ); }
 	elseif ( 'answers' === $k ) {
 		$l = json_decode( $v, true ); if ( ! is_array( $l ) || count( $l ) > 15 ) return cbm_line_bad( 'At most 15 answers.' ); $v = array();
 		foreach ( $l as $a ) { $w = array_values( array_filter( array_map( 'cbm_line_norm', explode( ',', (string) ( $a[0] ?? '' ) ) ) ) ); $x = trim( sanitize_textarea_field( (string) ( $a[1] ?? '' ) ) ); if ( ! $w && '' === $x ) continue;
-			if ( ! $w || '' === $x ) return cbm_line_bad( 'Every answer needs a word and a reply.' ); if ( array_intersect( $w, cbm_line_reserved() ) ) return cbm_line_bad( 'These words already do something else: ' . implode( ', ', array_intersect( $w, cbm_line_reserved() ) ) . '.' ); if ( mb_strlen( $x ) > 300 || mb_strlen( implode( ', ', $w ) ) > 150 ) return cbm_line_bad( 'That is too long (300 letters at most).' ); $v[] = array( implode( ', ', $w ), $x ); }
+			if ( ! $w || '' === $x ) return cbm_line_bad( 'Every answer needs a word and a reply.' ); if ( array_intersect( $w, cbm_line_reserved() ) ) return cbm_line_bad( 'These words already do something else: ' . implode( ', ', array_intersect( $w, cbm_line_reserved() ) ) . '.' ); if ( $b = cbm_words_bad( $w, 'answers' ) ) return cbm_line_bad( $b ); if ( mb_strlen( $x ) > 300 || mb_strlen( implode( ', ', $w ) ) > 150 ) return cbm_line_bad( 'That is too long (300 letters at most).' ); $v[] = array( implode( ', ', $w ), $x ); }
 	}
 	elseif ( 'text' === $k || 'mtext' === $k || 'giveask' === $k ) { $v = sanitize_textarea_field( $v ); if ( '' === $v || mb_strlen( $v ) > 300 ) return new WP_Error( 'cbm', '' === $v ? 'Write a message first.' : 'That is too long (300 letters at most).', array( 'status' => 400 ) ); }
 	else return $bad;
