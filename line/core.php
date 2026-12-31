@@ -66,6 +66,7 @@ if ( ! function_exists( 'wp_read_audio_metadata' ) ) { function wp_read_audio_me
 function cbl_serve( $p ) {
 	if ( 0 === strpos( $p, '/snd/' ) ) cbl_snd_send( $p );
 	nocache_headers(); header( 'Cache-Control: no-store, no-cache, must-revalidate, max-age=0, private' ); header( 'X-Robots-Tag: noindex, nofollow' ); header( 'X-Frame-Options: DENY' ); header( 'Referrer-Policy: same-origin' );
+	cbm_oa_serve( $p ); // an AI assistant (connect.php)
 	if ( '/sw.js' === $p ) cbs_sw(); if ( '/manifest.webmanifest' === $p ) cbs_manifest(); if ( '/' === $p ) cbs_page();
 	if ( 0 === strpos( $p, '/give/' ) ) cbm_give_page( $p ); // the small donation page, open to everyone who got its link
 }

@@ -9,7 +9,7 @@ You can do this yourself, or give this page to Claude Code on your server and sa
    - *Your Chabad House*: the name, the phone that rings and the ZIP code for candle lighting. Without a ZIP code the phone is quiet from 2 PM on Friday until midnight after Shabbat.
    - *Twilio*: the Account SID, the Auth Token and your number. The token is kept encrypted, only to check Twilio’s signature. If you change it in Twilio, connect here again.
    - *Point your number here*: from then on calls and texts come to Chabad Line. You can go back with one button.
-   - *Phone menu*: what each key does, to begin with. After that, change everything in the **Greetings** tab of the app.
+   - *Phone menu*: what each key does, to begin with. After that, change everything in the **Call Flow** tab of the app.
    - *Email*: where voicemails and the weekly email come from.
 5. **Background jobs.** Have the server run the line that Setup shows every minute. Voicemail as text, moving recordings off Twilio and group texts depend on it.
 6. **Install the app** on your phone: open the address, sign in, and choose Install in Settings.
@@ -55,11 +55,11 @@ Salesforce allows a number of requests a day. If it is used up, the app rests fo
 
 ## Home, suggested replies and an AI assistant
 
-- **Home** shows who is waiting for an answer and whom to call today. The lists come from the donor database in Setup; without one, Home shows only who is waiting and your own call list.
+- **Home** shows who needs a response and today’s outreach. The lists come from the donor database in Setup; without one, Home shows only who needs a response and your own call list.
 - **Whoever gives is under Thank-yous on Home**, with the amount and the day, until you tap Done. This counts gifts in your donor database and gifts by text or phone in Chabad Line. A new gift can take 10 minutes to show. Monthly donors are there only after their first payment. To see them every month: Settings, *Donations*, *Monthly donors: every month*.
 - **Taking people off that list:** swipe right or tap ✓ when it is done or needs no reply, and swipe left to snooze. Someone who writes or calls again comes back by themselves. Snoozed people come back on the list without a notification.
 - **Suggested replies** are off until you add your own Claude key: Settings, *Claude and other AI*. The key is kept encrypted. When you tap *Suggest replies*, the last 20 messages of that one conversation and the person's first name go to Anthropic, which keeps them for 30 days. Nothing is sent to the person until you press send. It uses the model `claude-opus-5-6`, usually 1¢ or 2¢ each time, and another Claude model answers if that one declines.
-- **An AI assistant that can look** is off too. Turning it on gives a private address to add in Claude or ChatGPT as a connector. It can see who is waiting, whom to call, people's details and conversations. It can't send, call or change anything. Whoever has the address can see the same, so treat it like a password. *Make a new address* stops the old one.
+- **Connect an AI assistant** is off too. Turn it on in Settings, *Claude and other AI*, and add the address it shows in Claude or ChatGPT as a connector. The address is not a secret: the assistant sends you to your own line, where you sign in, choose what it may see (people, conversations, and private notes, which start off) and when its access ends. Only the owner can do this, not a team member. Each assistant has its own access, which *Disconnect* ends right away, and *What was opened* lists everything it looked at in the last 90 days. It can't send, call or change anything. Your line needs https for this. An older private address no longer works: connect once more.
 
 ## Sending videos and voice messages
 
@@ -70,7 +70,7 @@ Phone companies accept only small files, so the server makes them smaller first.
 1. In Stripe, open Developers, API keys, and make a restricted key with Checkout Sessions, Customers, PaymentIntents and PaymentMethods, all with write. Put it in Setup, under *Stripe, for donations*. It is kept encrypted.
 2. In the app, open Settings, Donations, and turn on *Donations by text*. Texts need a registered number, see below.
 3. To save gifts in CiviCRM, the person of the API key also needs permission to view and edit contributions.
-4. **A card by phone** is optional. In the Twilio Console, turn on PCI Mode (it can’t be turned off again for that account) and install the Stripe Pay Connector. Put the connector’s name in Settings, Donations, By phone. Twilio charges 15¢ for each card payment. Then choose *Take a donation* for a number in the Greetings tab.
+4. **A card by phone** is optional. In the Twilio Console, turn on PCI Mode (it can’t be turned off again for that account) and install the Stripe Pay Connector. Put the connector’s name in Settings, Donations, By phone. Twilio charges 15¢ for each card payment. Then choose *Take a donation* for a number in the Call Flow tab.
 
 A saved card is charged only when that person answers your text with an amount, and never by a phone call. More than $1,000 needs an OK first. Nothing is charged on Shabbat or Yom Tov. Try it first with a test key of Stripe (`rk_test_…`): no real card is charged.
 
@@ -80,7 +80,7 @@ A saved card is charged only when that person answers your text with an amount, 
     bash programs/setup.sh notes      # call notes too
     bash programs/setup.sh voice      # a natural voice for the phone menu
 
-Without the voice, Twilio’s voice says what you type in the Greetings tab. With voicemail as text installed, one recording of a whole greeting can also be cut into its parts for you.
+Without the voice, Twilio’s voice says what you type in the Call Flow tab. With voicemail as text installed, one recording of a whole greeting can also be cut into its parts for you.
 
 It needs Python 3.10 or newer with `venv` (on Ubuntu and Debian: `sudo apt install python3-venv`). Run it as the user the website runs as. If you set `CBL_DATA` in `config.php`, add that folder at the end.
 
@@ -95,8 +95,8 @@ Phone companies only deliver texts from a registered number. Register it in the 
 - Behind Cloudflare, add `define( 'CBL_CLOUDFLARE', true );` to `config.php`, so that wrong passwords are counted for each visitor.
 - Recording a call: in some states everyone on the call has to agree.
 - Made `config.php` by hand? Open the address: it asks for the key in that file and then who signs in first.
-- **New in 3.0:** the bottom bar is Home, Phone, Messages, Contacts and Greetings. Calls and voicemail are together under Phone, the keypad opens from the round button there, and the Menu tab is now called Greetings.
-- To update: replace everything except `config.php` and `data/`. Your settings, messages and menu stay. Coming from 1.1, your phone menu from Setup moves into the Greetings tab. If you gave Setup a recording of your own, it keeps playing until you switch on the menu at the bottom of the Greetings tab. To cut recordings into parts, run `bash programs/setup.sh` once more.
+- **New in 3.0:** the bottom bar is Home, Phone, Messages, Contacts and Call Flow. Calls and voicemail are together under Phone, the keypad opens from the round button there, and the Menu tab is now called Call Flow.
+- To update: replace everything except `config.php` and `data/`. Your settings, messages and menu stay. Coming from 1.1, your phone menu from Setup moves into the Call Flow tab. If you gave Setup a recording of your own, it keeps playing until you switch on the menu at the bottom of the Call Flow tab. To cut recordings into parts, run `bash programs/setup.sh` once more.
 
 ## Easy addresses, and Cloudflare
 
@@ -155,7 +155,7 @@ Learned while building this app. Read the steps above first.
 **Testing without bothering anyone**
 
 - **Start with a spare number, not the main one.** Forward or move the main number only after a few days of normal calls.
-- **Use "Try it" in the Greetings tab first.** It plays the menu without a call, and you can choose a regular day, Shabbat, Yom Tov or closed hours, so you don't have to wait for Friday.
+- **Use *Preview phone menu* in the Call Flow tab first.** It plays the menu without a call, and you can choose a regular day, Shabbat, Yom Tov or closed hours, so you don't have to wait for Friday.
 - **Then make one real call from a phone that is not in the ring list.** Calling from the phone that should ring tells you nothing.
 - **After connecting a donor database, change one person's details and look there.** The app writes to the real records, so check the first one before using it every day.
 - **Test texts only with your own phones.** A text can't be taken back, and each one costs money.
@@ -176,4 +176,4 @@ Learned while building this app. Read the steps above first.
 
 **Changing the app**
 
-- **Change the menu in the Greetings tab, not in the code.** It keeps earlier versions you can go back to, and an update doesn't touch it.
+- **Change the menu in the Call Flow tab, not in the code.** It keeps earlier versions you can go back to, and an update doesn't touch it.

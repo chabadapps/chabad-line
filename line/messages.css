@@ -617,3 +617,4 @@ html { --bubg: #d7e0ff; --bubk: #1b1b1f; --go: #4a5b8c; } html[data-c=blue] { --
 @media (max-width: 782px) and (max-height: 760px) { .cbs .sms-pad b { font-size: calc(26px * min(var(--fs), 1.12)); line-height: 28px; } .cbs .sms-pad small { font-size: calc(9.5px * min(var(--fs), 1.12)); line-height: 12px; } .cbs .sms-pad .ks { width: 24px; height: 24px; } }
 /* every number badge: the light blue of the app */
 .sms-tabs i, .sms-d i:not(.dot), .hm-n, .cbs .hm-go i { background: var(--start); color: var(--startt); } .sms-tabs i, .sms-d i:not(.dot) { font-weight: 700; } .sms-tabs i { box-shadow: 0 0 0 1.5px var(--pill); }
+.oa-d { margin: 14px 0 2px; font-size: calc(13.5px * var(--fs)); font-weight: 600; color: var(--mut); } .cbs .oa-l { display: flex; gap: 12px; justify-content: space-between; margin: 0; padding: 8px 0; font-size: calc(15.5px * var(--fs)); color: var(--ink); } .oa-l small { flex: 0 0 auto; color: var(--mut); }

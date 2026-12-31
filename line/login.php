@@ -129,7 +129,7 @@ function cbs_page() {
 		if ( null === $r || in_array( $r, array( 'bad', 'locked' ), true ) ) $r = cbl_try( $u, $p, 'bad' !== $r ); /* an owner can have the same username as a helper */ if ( 'ok' === $r ) { cbs_set( '', 1 ); $to(); }
 		$err = 'bad' === $r ? 'That username or password isn’t right. Please try again.' : 'Too many wrong tries. Please wait 15 minutes and try again.';
 	}
-	if ( $s = cbm_session() ) { if ( isset( $_GET['next'] ) ) $to(); cbs_app( array( 'token' => $s['csrf'], 'signout' => cbs_url( '?signout=1' ) ) ); exit; }
+	if ( $s = cbm_session() ) { cbm_oa_next(); if ( isset( $_GET['next'] ) ) $to(); cbs_app( array( 'token' => $s['csrf'], 'signout' => cbs_url( '?signout=1' ) ) ); exit; }
 	if ( $m = cbs_me() ) { cbs_app( array( 'token' => $m['csrf'], 'signout' => cbs_url( '?signout=1' ), 'staff' => array( 'id' => $m['id'], 'name' => $m['name'], 'all' => $m['all'] ), 'line' => cbs_staff_state(), 'book' => 1 ) ); exit; }
 	if ( ! $err && ! isset( $_GET['out'] ) && ( $in = cbl_same_cookie() ) ) { cbl_ses_new( $in ); $to(); }
 	cbl_login_page( $err, $user, isset( $_GET['out'] ) && ! $err ); exit;
