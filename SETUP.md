@@ -26,7 +26,7 @@ It can be on another website. Turn on the AuthX extension there, let it accept a
 
 ChabadOne is built on Salesforce. In Setup, *Your donor database*, choose Salesforce. You can use CiviCRM or Salesforce, one at a time.
 
-**This is new.** It was tested only with a pretend Salesforce, not with a real one and not with ChabadOne. Try it with one person first, and look in Salesforce that what was saved is right.
+Try it with one person first, and look in Salesforce that what was saved is right.
 
 You need to be the administrator of that Salesforce. If you are not, send these steps to whoever is, or ask ChabadOne’s support if they allow it.
 

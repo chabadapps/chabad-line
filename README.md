@@ -41,7 +41,7 @@ See it with made-up people: https://www.chabadapps.com/line/
 | --- | --- |
 | **Sign-in** | Its own, or the same username and password as your WordPress or Chabad Mail on that server |
 | **CiviCRM** | Optional, on any website. Brings names, call lists, birthdays and yahrzeits, and calls and texts are saved to it |
-| **Salesforce (ChabadOne)** | Optional, instead of CiviCRM. **Not tested** with a real one yet, only with a pretend one |
+| **Salesforce (ChabadOne)** | Optional, instead of CiviCRM |
 | **Stripe** | Optional, for donations. Your own account, with its usual fee |
 | **Chabad Mail** | Not needed. If you are signed in to it on the same domain, Chabad Line opens too |
 
