@@ -44,37 +44,31 @@ function cbm_ph_fresh() {
 /* ---------- whom to call today ---------- */
 function cbm_home_done() { return array_filter( cbm_grp_opt( 'cbm_home_done' ), function ( $u ) { return $u > time(); } ); }
 function cbm_home_mine() { return cbm_grp_opt( 'cbm_home_mine' ); }
-/** Whoever gave goes on "my call list" and stays until somebody taps Done: {number: name, day, why, sort}. From the donor database, and gifts by text or phone here. */
-function cbm_home_gave() {
-	global $wpdb; if ( ! cbm_line()['giveadd'] ) return array(); $now = cbm_line_now(); $today = $now->format( 'Y-m-d' ); $o = array(); $no = array();
-	$from = (string) get_option( 'cbm_giveadd', '' ); if ( ! $from ) { $from = $now->modify( '-14 days' )->format( 'Y-m-d' ); update_option( 'cbm_giveadd', $from, false ); } $from = max( $from, $now->modify( '-365 days' )->format( 'Y-m-d' ) );
-	$put = function ( $p, $name, $day, $amt, $first ) use ( &$o, $from, $today ) { if ( $day < $from || $day > $today || $day < ( $o[ $p ]['day'] ?? '' ) ) return; $o[ $p ] = array( 'name' => $name, 'day' => $day, 'why' => ( $first ? "First gift: $amt " : "Gave $amt " ) . cbm_home_day( $day ), 'sort' => strtotime( "$day UTC" ) + 1 ); };
-	if ( cbm_civi() || function_exists( 'give_get_payments' ) ) foreach ( cbm_cl_people() as $x ) { if ( ! $x['peer'] ) continue; if ( $x['no'] ) $no[ $x['peer'] ] = 1; elseif ( $x['gifts'] ) $put( $x['peer'], $x['name'], $x['gifts']['last'], cbm_cl_money( $x['gifts']['amt'] ), 1 === $x['gifts']['n'] ); }
-	if ( '1' === get_option( 'cbm_give_db' ) ) { $n = array(); foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT peer, name, cents, done FROM ' . cbm_give_t() . " WHERE st = 'paid' AND done >= %s ORDER BY done", gmdate( 'Y-m-d', strtotime( "$from UTC" ) ) ), ARRAY_A ) as $x ) if ( cbm_call_ok( $x['peer'] ) ) $n[ $x['peer'] ] = $x;
-		$names = $n ? cbm_sms_names( array_keys( $n ) ) : array(); foreach ( $n as $p => $x ) { $d = ( new DateTimeImmutable( $x['done'] . ' UTC' ) )->setTimezone( $now->getTimezone() )->format( 'Y-m-d' ); if ( $d > ( $o[ $p ]['day'] ?? '' ) ) $put( $p, ( $names[ $p ] ?? '' ) ?: (string) $x['name'], $d, cbm_give_money( (int) $x['cents'] ), false ); } }
-	return array_diff_key( $o, $no );
-}
-/** Not called yet: {number: key}. */
-function cbm_home_gave_open() { $d = cbm_home_done(); $o = array(); try { foreach ( cbm_home_gave() as $p => $x ) if ( ! isset( $d[ "mine|$p|{$x['day']}" ] ) && ! isset( $d[ "thanks|$p|{$x['day']}" ] ) && ! isset( $d[ "first|$p|{$x['day']}" ] ) ) $o[ $p ] = "mine|$p|{$x['day']}"; } catch ( Throwable $e ) { error_log( 'Chabad Line, donors to call: ' . $e->getMessage() ); } return $o; }
 function cbm_home_day( $ymd ) { $d = (int) round( ( strtotime( cbm_line_now()->format( 'Y-m-d' ) . ' UTC' ) - strtotime( "$ymd UTC" ) ) / DAY_IN_SECONDS ); $u = strtotime( "$ymd 12:00 UTC" ); return 0 === $d ? 'today' : ( 1 === $d ? 'yesterday' : ( $d > 0 && $d < 7 ? 'on ' . gmdate( 'l', $u ) : 'on ' . gmdate( $d < 300 && $d > 0 ? 'F j' : 'F j, Y', $u ) ) ); }
+/** Gifts by text or phone here, from this day on: {number: [day, amount, name]}. They count also when they are not in the donor database. */
+function cbm_home_given( $from ) {
+	global $wpdb; if ( '1' !== get_option( 'cbm_give_db' ) ) return array(); $o = array(); $tz = cbm_line_now()->getTimezone();
+	foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT peer, name, cents, done FROM ' . cbm_give_t() . " WHERE st = 'paid' AND done >= %s ORDER BY done", $from ), ARRAY_A ) as $x ) if ( cbm_call_ok( $x['peer'] ) ) $o[ $x['peer'] ] = array( ( new DateTimeImmutable( $x['done'] . ' UTC' ) )->setTimezone( $tz )->format( 'Y-m-d' ), cbm_give_money( (int) $x['cents'] ), (string) $x['name'] );
+	return $o;
+}
 function cbm_home_lists() {
 	$now = cbm_line_now(); $ago = function ( $d ) use ( $now ) { return $now->modify( "-$d days" )->format( 'Y-m-d' ); }; $today = $now->format( 'Y-m-d' ); $o = cbm_line(); $done = cbm_home_done(); $dnc = (array) get_option( 'cbm_cl_dnc', array() );
 	$l = array( 'bday' => 'Birthdays', 'hbday' => 'Jewish birthdays', 'yahr' => 'Yahrzeits', 'thanks' => 'Thank-yous', 'first' => 'First gifts', 'new' => 'New people', 'mine' => 'My call list', 'lapsed' => 'Gave last year, not since' ); $r = array_fill_keys( array_keys( $l ), array() ); $nop = array_fill_keys( array_keys( $l ), 0 );
+	// whoever gave stays until somebody taps Done; from two weeks before this began, a year at most
+	$from = (string) get_option( 'cbm_thank_from', '' ); if ( ! $from ) { $from = $ago( 14 ); update_option( 'cbm_thank_from', $from, false ); } $from = max( $from, $ago( 365 ) ); $every = $o['givemonthly']; $gave = array(); $nocall = array();
 	$put = function ( $k, $name, $p, $ref, $why, $sort = 0 ) use ( &$r, &$nop, $done, $dnc ) {
-		if ( ! $p ) { $nop[ $k ]++; return; } if ( isset( $dnc[ $p ] ) || cbm_line_blocked( $p ) ) return; $key = "$k|$p|$ref"; if ( isset( $done[ $key ] ) ) return;
+		if ( ! $p ) { $nop[ $k ]++; return; } if ( isset( $dnc[ $p ] ) || cbm_line_blocked( $p ) ) return; $key = "$k|$p|$ref"; if ( isset( $done[ $key ] ) || ( 'thanks' === $k && isset( $done[ "first|$p|$ref" ] ) ) || ( 'first' === $k && isset( $done[ "thanks|$p|$ref" ] ) ) ) return;
 		if ( ! isset( $r[ $k ][ $p ] ) || $sort > $r[ $k ][ $p ]['s'] ) $r[ $k ][ $p ] = array( 'peer' => (string) $p, 'name' => $name, 'num' => cbm_sms_pretty( (string) $p ), 'why' => $why, 'key' => $key, 's' => $sort ); };
 	$err = function_exists( 'cbl_crm' ) && '' !== cbl_crm() && ! cbm_civi() ? 'Your contacts system does not answer just now, so some lists are missing. Please try again in a few minutes.' : ''; if ( cbm_civi() || function_exists( 'give_get_payments' ) ) try {
 		foreach ( cbm_line_today( $now ) as $x ) $put( array( 'birthday' => 'bday', 'hbirthday' => 'hbday', 'yahrzeit' => 'yahr' )[ $x['kind'] ], $x['name'], $x['peer'], $x['date'], $x['text'] );
-		$gave = cbm_home_gave();
-		foreach ( cbm_cl_people() as $x ) { if ( $x['no'] ) continue; $g = $x['gifts']; $a = $g ? cbm_cl_money( $g['amt'] ) : ''; $s = $g ? strtotime( $g['last'] . ' UTC' ) : 0;
-			if ( $g && $x['peer'] && isset( $gave[ $x['peer'] ] ) && $gave[ $x['peer'] ]['day'] >= $g['last'] ) continue; // on my call list, below
-			elseif ( $g && 1 === $g['n'] && $g['last'] >= $ago( 30 ) && $g['last'] <= $today ) $put( 'first', $x['name'], $x['peer'], $g['last'], "First gift: $a " . cbm_home_day( $g['last'] ), $s );
-			elseif ( $g && $g['last'] >= $ago( 14 ) && $g['last'] <= $today ) $put( 'thanks', $x['name'], $x['peer'], $g['last'], "Gave $a " . cbm_home_day( $g['last'] ), $s );
-			elseif ( $g && $g['last'] < $ago( 365 ) && $g['last'] >= $ago( 730 ) ) $put( 'lapsed', $x['name'], $x['peer'], $g['last'], "Last gave $a in " . gmdate( 'F Y', strtotime( $g['last'] . ' UTC' ) ), (int) $g['sum'] );
+		foreach ( cbm_cl_people() as $x ) { if ( $x['no'] ) { $nocall[ $x['peer'] ] = 1; continue; } $g = $x['gifts']; $t = $g ? ( $every ? $g['last'] : ( $g['tl'] ?? $g['last'] ) ) : ''; if ( $g && $x['peer'] ) $gave[ $x['peer'] ] = max( $gave[ $x['peer'] ] ?? '', $g['last'] ); $a = $g ? cbm_cl_money( $every ? $g['amt'] : ( $g['ta'] ?? $g['amt'] ) ) : ''; $s = $t ? strtotime( "$t UTC" ) : 0; $since = function ( $d ) use ( $x, $from, $ago ) { return $x['peer'] ? min( $from, $ago( $d ) ) : $ago( $d ); };
+			if ( $g && 1 === $g['n'] && $t && $t >= $since( 30 ) && $t <= $today ) $put( 'first', $x['name'], $x['peer'], $t, "First gift: $a " . cbm_home_day( $t ), $s );
+			elseif ( $t && $t >= $since( 14 ) && $t <= $today ) $put( 'thanks', $x['name'], $x['peer'], $t, "Gave $a " . cbm_home_day( $t ), $s );
+			elseif ( $g && $g['last'] < $ago( 365 ) && $g['last'] >= $ago( 730 ) ) $put( 'lapsed', $x['name'], $x['peer'], $g['last'], "Last gave " . cbm_cl_money( $g['amt'] ) . ' in ' . gmdate( 'F Y', strtotime( $g['last'] . ' UTC' ) ), (int) $g['sum'] );
 			$c = $x['new'] ?? ''; if ( $c && $c >= $ago( 14 ) && $c <= $today && ! $g ) $put( 'new', $x['name'], $x['peer'], $c, 'Added ' . cbm_home_day( $c ), strtotime( "$c UTC" ) ); }
 	} catch ( Throwable $e ) { error_log( 'Chabad Line, Home: ' . $e->getMessage() ); $err = 'Some lists could not be read from your contacts just now.'; }
-	try { $gave = cbm_home_gave(); foreach ( cbm_home_gave_open() as $p => $k ) if ( isset( $gave[ $p ] ) ) $put( 'mine', $gave[ $p ]['name'], (string) $p, $gave[ $p ]['day'], $gave[ $p ]['why'], $gave[ $p ]['sort'] ); } catch ( Throwable $e ) { error_log( 'Chabad Line, donors to call: ' . $e->getMessage() ); }
-	$m = array_diff_key( cbm_home_mine(), $r['mine'] ); $n = cbm_sms_names( array_keys( $m ) ); foreach ( $m as $p => $at ) $put( 'mine', $n[ $p ] ?? '', (string) $p, '', 'Added ' . cbm_home_day( ( new DateTimeImmutable( "@$at" ) )->setTimezone( $now->getTimezone() )->format( 'Y-m-d' ) ), (int) $at );
+	try { $m = array_diff_key( cbm_home_given( $from ), $nocall ); $n = $m ? cbm_sms_names( array_keys( $m ) ) : array(); foreach ( $m as $p => $x ) if ( $x[0] > ( $gave[ $p ] ?? '' ) ) $put( 'thanks', ( $n[ $p ] ?? '' ) ?: $x[2], (string) $p, $x[0], "Gave {$x[1]} " . cbm_home_day( $x[0] ), strtotime( "{$x[0]} UTC" ) ); } catch ( Throwable $e ) { error_log( 'Chabad Line, gifts by text: ' . $e->getMessage() ); }
+	$m = cbm_home_mine(); $n = cbm_sms_names( array_keys( $m ) ); foreach ( $m as $p => $at ) $put( 'mine', $n[ $p ] ?? '', (string) $p, '', 'Added ' . cbm_home_day( ( new DateTimeImmutable( "@$at" ) )->setTimezone( $now->getTimezone() )->format( 'Y-m-d' ) ), (int) $at );
 	$out = array(); foreach ( $l as $k => $t ) { $a = array_values( $r[ $k ] ); usort( $a, function ( $x, $y ) { return $y['s'] <=> $x['s']; } ); $c = count( $a ); if ( ! $c && ! $nop[ $k ] ) continue; $out[] = array( 'k' => $k, 't' => $t, 'n' => $c, 'nop' => $nop[ $k ], 'items' => array_slice( $a, 0, 50 ) ); }
 	return array( $out, $err );
 }
@@ -95,11 +89,10 @@ function cbm_home_r( WP_REST_Request $q ) {
 		$p = cbm_sms_e164( $q['peer'] ); $u = (int) $q['until']; if ( ! $p || ( $u && ( $u <= time() || $u > time() + 60 * DAY_IN_SECONDS ) ) ) return cbm_line_bad( 'This could not be saved.' );
 		cbm_class_do( 'cbm_home_snz', function ( $l ) use ( $p, $u ) { $l = array_filter( $l, function ( $x ) { return is_array( $x ) && $x[0] > time(); } ); if ( $u ) $l[ $p ] = array( $u, time() ); else unset( $l[ $p ] ); return $l; } ); return array( 'ok' => 1 );
 	}
-	if ( 'mine' === $do ) { $p = cbm_sms_e164( $q['peer'] ); if ( ! $p ) return cbm_line_bad( 'This number cannot be added.' ); $on = '1' === (string) $q['on']; $full = false; cbm_class_do( 'cbm_home_mine', function ( $l ) use ( $p, $on, &$full ) { if ( ! $on ) unset( $l[ $p ] ); elseif ( count( $l ) >= 300 ) $full = true; else $l[ $p ] = time(); return $l; } ); if ( $full ) return cbm_line_bad( 'Your call list is full (300 people).' ); if ( ! $on && $g = cbm_home_gave_open()[ $p ] ?? '' ) cbm_class_do( 'cbm_home_done', function ( $l ) use ( $g ) { $l[ $g ] = time() + 400 * DAY_IN_SECONDS; return $l; } ); if ( $on ) cbm_class_do( 'cbm_home_done', function ( $l ) use ( $p ) { unset( $l[ "mine|$p|" ] ); return $l; } ); return array( 'mine' => $on ); }
+	if ( 'mine' === $do ) { $p = cbm_sms_e164( $q['peer'] ); if ( ! $p ) return cbm_line_bad( 'This number cannot be added.' ); $on = '1' === (string) $q['on']; $full = false; cbm_class_do( 'cbm_home_mine', function ( $l ) use ( $p, $on, &$full ) { if ( ! $on ) unset( $l[ $p ] ); elseif ( count( $l ) >= 300 ) $full = true; else $l[ $p ] = time(); return $l; } ); if ( $full ) return cbm_line_bad( 'Your call list is full (300 people).' ); if ( $on ) cbm_class_do( 'cbm_home_done', function ( $l ) use ( $p ) { unset( $l[ "mine|$p|" ] ); return $l; } ); return array( 'mine' => $on ); }
 	$k = (string) $q['key']; if ( ! preg_match( '/^(bday|hbday|yahr|thanks|first|new|mine|lapsed)\|\+?\d{8,15}\|(\d{4}-\d\d-\d\d)?$/', $k ) || ! in_array( $do, array( 'done', 'skip', 'undo' ), true ) ) return cbm_line_bad( 'This could not be saved.' );
-	$day = explode( '|', $k )[2]; // with a day: because of a gift
-	if ( 'done' === $do && 0 === strpos( $k, 'mine|' ) ) { $p = explode( '|', $k )[1]; cbm_class_do( 'cbm_home_mine', function ( $l ) use ( $p ) { unset( $l[ $p ] ); return $l; } ); if ( ! $day ) return array( 'ok' => 1 ); }
-	if ( 'undo' === $do && ! $day && 0 === strpos( $k, 'mine|' ) ) { $p = explode( '|', $k )[1]; cbm_class_do( 'cbm_home_mine', function ( $l ) use ( $p ) { $l[ $p ] = $l[ $p ] ?? time(); return $l; } ); }
+	if ( 'done' === $do && 0 === strpos( $k, 'mine|' ) ) { $p = explode( '|', $k )[1]; cbm_class_do( 'cbm_home_mine', function ( $l ) use ( $p ) { unset( $l[ $p ] ); return $l; } ); return array( 'ok' => 1 ); }
+	if ( 'undo' === $do && 0 === strpos( $k, 'mine|' ) ) { $p = explode( '|', $k )[1]; cbm_class_do( 'cbm_home_mine', function ( $l ) use ( $p ) { $l[ $p ] = $l[ $p ] ?? time(); return $l; } ); }
 	$u = 'skip' === $do ? cbm_line_now()->modify( 'tomorrow' )->getTimestamp() : time() + ( 0 === strpos( $k, 'lapsed|' ) ? 90 : 400 ) * DAY_IN_SECONDS;
 	cbm_class_do( 'cbm_home_done', function ( $l ) use ( $k, $do, $u ) { $l = array_filter( $l, function ( $t ) { return $t > time(); } ); if ( 'undo' === $do ) unset( $l[ $k ] ); else $l[ $k ] = $u; return $l; } ); return array( 'ok' => 1 );
 }
@@ -120,7 +113,7 @@ function cbm_person_txt( $s ) { return trim( html_entity_decode( (string) $s, EN
 /** {contact: name} of a number: from the contacts system, or matched through a donation form where the number was written. */
 function cbm_person_who( $p ) { if ( ! cbm_civi() ) return array(); $h = cbm_sms_holders( $p ); if ( ! $h ) foreach ( cbm_cl_people() as $x ) if ( $x['cid'] && $x['peer'] === $p ) $h[ $x['cid'] ] = $x['name']; return $h; }
 function cbm_person_get( $p, $cid = 0 ) {
-	$h = cbm_person_who( $p ); $o = array( 'crm' => cbm_civi() ? 1 : 0, 'mine' => isset( cbm_home_mine()[ $p ] ) || isset( cbm_home_gave_open()[ $p ] ) ? 1 : 0, 'cid' => 0, 'who' => array() ); foreach ( $h as $id => $n ) $o['who'][] = array( 'cid' => (int) $id, 'name' => $n );
+	$h = cbm_person_who( $p ); $o = array( 'crm' => cbm_civi() ? 1 : 0, 'mine' => isset( cbm_home_mine()[ $p ] ) ? 1 : 0, 'cid' => 0, 'who' => array() ); foreach ( $h as $id => $n ) $o['who'][] = array( 'cid' => (int) $id, 'name' => $n );
 	if ( ! $h ) { foreach ( cbm_cl_people() as $x ) if ( $x['peer'] === $p && $x['gifts'] ) { $o['gifts'] = $x['gifts'] + array( 'list' => array() ); break; } return $o; } if ( ! isset( $h[ $cid ] ) ) { if ( count( $h ) > 1 ) return $o; $cid = (int) key( $h ); } $o['cid'] = $cid;
 	$c = \Civi\Api4\Contact::get( false )->addSelect( 'first_name', 'last_name', 'birth_date', 'job_title', 'contact_type', 'display_name' )->addWhere( 'id', '=', $cid )->execute()->first(); if ( ! $c ) return array( 'cid' => 0 ) + $o; $person = 'Individual' === ( $c['contact_type'] ?? 'Individual' );
 	$e = \Civi\Api4\Email::get( false )->addSelect( 'id', 'email' )->addWhere( 'contact_id', '=', $cid )->addOrderBy( 'is_primary', 'DESC' )->setLimit( 1 )->execute()->first(); $a = \Civi\Api4\Address::get( false )->addSelect( 'id', 'street_address', 'city', 'state_province_id:abbr', 'postal_code' )->addWhere( 'contact_id', '=', $cid )->addOrderBy( 'is_primary', 'DESC' )->setLimit( 1 )->execute()->first();

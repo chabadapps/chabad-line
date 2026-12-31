@@ -144,7 +144,7 @@ function cbl_sf_def( $e ) {
 		case 'Contribution':
 			if ( ! cbl_sf_has( 'Opportunity', 'Amount' ) ) return null; $c = cbl_sf_giver(); $done = array( 'Completed', 'k' );
 			$fund = array( cbl_sf_has( 'Opportunity', 'RecordTypeId' ) ? array( 'Type', 'RecordType.Name' ) : array( 'Type' ), 'f' );
-			$k = array( 'id' => array( 'Id', 'i' ), 'contact_id' => $c ? array( $c, 'i' ) : array( '', 'r' ), 'total_amount' => array( 'Amount', 'n' ), 'receive_date' => array( 'CloseDate', 'D' ), 'source' => array( 'LeadSource', 's' ), 'contribution_status_id:name' => $done, 'contribution_status_id:label' => $done, 'is_test' => $no, 'currency' => array( 'USD', 'k' ), 'financial_type_id:label' => $fund, 'financial_type_id:name' => $fund, 'contact_id.is_deleted' => $no );
+			$k = array( 'id' => array( 'Id', 'i' ), 'contact_id' => $c ? array( $c, 'i' ) : array( '', 'r' ), 'total_amount' => array( 'Amount', 'n' ), 'receive_date' => array( 'CloseDate', 'D' ), 'source' => array( 'LeadSource', 's' ), 'contribution_recur_id' => cbl_sf_has( 'Opportunity', 'npe03__Recurring_Donation__c' ) ? array( 'npe03__Recurring_Donation__c', 's' ) : array( null, 'k' ), 'contribution_status_id:name' => $done, 'contribution_status_id:label' => $done, 'is_test' => $no, 'currency' => array( 'USD', 'k' ), 'financial_type_id:label' => $fund, 'financial_type_id:name' => $fund, 'contact_id.is_deleted' => $no );
 			if ( $c ) $k['contact_id.display_name'] = array( ( 'ContactId' === $c ? 'Contact' : 'npsp__Primary_Contact__r' ) . '.Name', 's' );
 			return array( 'o' => 'Opportunity', 'w' => 'IsWon = true AND Amount != null', 'x' => '', 'k' => $k );
 		case 'Event':
