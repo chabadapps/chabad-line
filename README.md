@@ -2,7 +2,7 @@
 
 The calls, texts and voicemail of your Chabad institution's phone number in one app, on the phone and the computer. It runs on your own server. **It does not need WordPress.**
 
-![Home: who is waiting, and whom to call today (made-up people)](docs/home.png)
+![Home: who is waiting, and whom to call today (made-up people)](docs/home.jpg)
 
 ![A conversation with a call recording and call notes](docs/messages.jpg)
 
@@ -10,12 +10,12 @@ See it with made-up people: https://www.chabadapps.com/line/
 
 ## What it does
 
-- **Home**: who is waiting for a reply, and whom to call today: birthdays, Jewish birthdays, yahrzeits, thank-yous, first gifts, new people and who gave last year. One person after another, with the reason.
+- **Home**: who is waiting for a reply, and whom to call today: birthdays, Jewish birthdays, yahrzeits, thank-yous, first gifts, new people and who gave last year. One person after another, with the reason. Swipe someone right when it is taken care of, or left to snooze them until later.
 - **A page for every person** with their details, giving, family and events. Details can be changed there.
 - **A subject after every call**, like "Happy Birthday" or "Check In".
 - **Texts** with pictures, videos, voice messages and reactions, search, pinned people, texts for later and "after Shabbat", and automatic answers to common questions.
 - **Calls** from your Chabad number, over the internet or by regular phone. Recording, phone hours and blocking.
-- **A phone menu you control from the app**, in its own tab. Turn any number on or off, change one sentence by typing or recording it, open smaller menus, and ring one phone or several at once: whoever takes the call first gets it. Announcements start and stop by themselves, or come back every year before a holiday, candle lighting times fill in by themselves, and you can try it all without calling.
+- **A phone menu you control from the app**, in the Greetings tab. Turn any number on or off, change one sentence by typing or recording it, open smaller menus, and ring one phone or several at once: whoever takes the call first gets it. Announcements start and stop by themselves, or come back every year before a holiday, candle lighting times fill in by themselves, and you can try it all without calling.
 - **Pause calls**: every call or only one number of the menu, now, on a date or every week. The caller hears it ring as always and then your answering machine, and no phone rings on your side.
 - **Donations by text.** You ask, the person answers with an amount, and the card they saved is charged. Without a saved card, or when someone texts GIVE, they get a link to a secure Stripe page. Callers can also type a card on the keypad. Gifts are saved in CiviCRM.
 - **Saved replies**, a list of who **still needs an answer**, and an **activity page** for you and each helper.
@@ -31,7 +31,7 @@ See it with made-up people: https://www.chabadapps.com/line/
 
 ![A donation by text](docs/give.jpg)
 
-![The Menu tab: what callers hear and where each number goes](docs/menu.jpg)
+![The Greetings tab: what callers hear and where each number goes](docs/menu.jpg)
 
 ![The weekly email](docs/email.jpg)
 

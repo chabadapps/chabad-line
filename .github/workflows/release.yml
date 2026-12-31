@@ -9,7 +9,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Check the number
         run: |
           V=$(grep -oP "CBL_VER', '\K[0-9.]+" line/chabad-line.php)
@@ -21,4 +21,5 @@ jobs:
           mkdir -p build/chabad-line
           cp -r .htaccess index.php cron.php config-sample.php nginx.conf.example sa line programs data README.md SETUP.md LICENSE build/chabad-line/
           (cd build && zip -qr ../chabad-line.zip chabad-line)
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then gh release upload "$GITHUB_REF_NAME" chabad-line.zip --clobber; exit 0; fi # made by hand already
           gh release create "$GITHUB_REF_NAME" chabad-line.zip --title "Chabad Line $GITHUB_REF_NAME" --notes "Unzip it into the folder of its own address (like line.yoursite.org), make an empty MySQL database, and open the address. WordPress is not needed. See SETUP.md."

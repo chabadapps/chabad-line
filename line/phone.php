@@ -65,7 +65,8 @@ function cbm_ph_r_calls() {
 	$rows = $wpdb->get_results( 'SELECT * FROM ' . cbm_sms_table() . " WHERE dir IN ('cal', 'cin') AND status <> 'blocked' ORDER BY created_at DESC, id DESC LIMIT 300", ARRAY_A );
 	$n = cbm_sms_names( array_column( $rows, 'peer' ) ); $o = array(); $g = cbm_sms_guesses(); $w = cbm_rp_open();
 	foreach ( $rows as $x ) $o[] = array( 'wait' => isset( $w[ (int) $x['id'] ] ), 'peer' => $x['peer'], 'name' => $n[ $x['peer'] ] ?? '', 'maybe' => cbm_sms_maybe( $x['peer'] ), 'asked' => ! empty( $g[ $x['peer'] ]['ok'] ), 'num' => 'private' === $x['peer'] ? 'Private number' : cbm_sms_pretty( $x['peer'] ), 'new' => 'voicemail' === $x['status'] && ! $x['is_read'] ) + cbm_sms_row( $x );
-	return array( 'items' => $o, 'vm' => cbm_ph_new() );
+	$see = false; foreach ( $rows as $x ) if ( 'cin' === $x['dir'] && in_array( $x['status'], array( 'missed', 'voicemail' ), true ) ) { $see = strtotime( $x['created_at'] . ' UTC' ) > cbm_calls_seen(); break; }
+	return array( 'items' => $o, 'vm' => cbm_ph_new(), 'vmn' => cbm_ph_fresh(), 'see' => $see );
 }
 /** Everyone with a phone number: CiviCRM and the phone's contacts. */
 function cbm_ph_r_contacts() {

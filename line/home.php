@@ -25,8 +25,20 @@ function cbm_home_wait() { // [texts nobody answered, missed calls nobody answer
 		if ( 'in' === $x['dir'] ? ( cbm_react_is( $x['body'] ) || preg_match( '/^\s*(stop|stopall|unsubscribe|cancel|end|quit|start|unstop|yes|no|help)\s*$/i', $x['body'] ) ) : ( 'cin' === $x['dir'] && 'done' !== $x['status'] ) ) continue; $last[ $x['peer'] ] = $x; }
 	foreach ( $last as $p => $x ) if ( 'in' === $x['dir'] && ( $done[ $p ] ?? 0 ) < strtotime( $x['created_at'] . ' UTC' ) ) $text[ $p ] = $x;
 	$n = cbm_sms_names( array_merge( array_keys( $text ), array_keys( $call ) ) ); $o = array();
-	foreach ( array( $text, $call ) as $l ) { $r = array(); foreach ( $l as $p => $x ) if ( ! cbm_line_blocked( $p ) ) $r[] = array( 'peer' => (string) $p, 'name' => $n[ $p ] ?? '', 'maybe' => cbm_sms_maybe( $p ), 'num' => cbm_sms_pretty( (string) $p ), 'body' => '' !== trim( $x['body'] ) ? wp_html_excerpt( $x['body'], 160, '…' ) : ( 'in' === $x['dir'] ? 'Picture or file' : '' ), 'vm' => 'voicemail' === $x['status'], 'at' => str_replace( ' ', 'T', $x['created_at'] ) . 'Z' ); $o[] = array_reverse( $r ); }
+	foreach ( array( $text, $call ) as $l ) { $r = array(); foreach ( $l as $p => $x ) if ( ! cbm_line_blocked( $p ) ) $r[] = array( 'peer' => (string) $p, 'name' => $n[ $p ] ?? '', 'maybe' => cbm_sms_maybe( $p ), 'num' => cbm_sms_pretty( (string) $p ), 'body' => '' !== trim( $x['body'] ) ? wp_html_excerpt( $x['body'], 160, '…' ) : ( 'in' === $x['dir'] ? 'Picture or file' : '' ), 'vm' => 'voicemail' === $x['status'], 'new' => strtotime( $x['created_at'] . ' UTC' ) > cbm_calls_seen( (string) $p ), 'at' => str_replace( ' ', 'T', $x['created_at'] ) . 'Z' ); $o[] = array_reverse( $r ); }
 	return $o;
+}
+
+/** Missed calls and voicemails somebody already looked at: {number or 'all': time of the newest one seen}. Takes away the number, not the call. */
+function cbm_calls_seen( $p = '' ) { $l = cbm_grp_opt( 'cbm_calls_seen' ); return max( (int) ( $l['all'] ?? 0 ), (int) ( $l[ $p ] ?? 0 ) ); }
+function cbm_calls_see( $p = '' ) {
+	global $wpdb; $w = "dir = 'cin' AND status IN ('missed','voicemail')"; $t = $wpdb->get_var( '' === $p ? 'SELECT MAX(created_at) FROM ' . cbm_sms_table() . " WHERE $w" : $wpdb->prepare( 'SELECT MAX(created_at) FROM ' . cbm_sms_table() . " WHERE $w AND peer = %s", $p ) ); if ( ! $t ) return; $t = strtotime( "$t UTC" );
+	cbm_class_do( 'cbm_calls_seen', function ( $l ) use ( $p, $t ) { $l[ '' === $p ? 'all' : $p ] = $t; $a = (int) ( $l['all'] ?? 0 ); foreach ( $l as $k => $u ) if ( 'all' !== (string) $k && $u <= $a ) unset( $l[ $k ] ); return $l; } );
+}
+/** The number on the Phone tab: new voicemails nobody has seen yet. Helpers have their own count (null here). */
+function cbm_ph_fresh() {
+	if ( function_exists( 'cbs_me' ) && cbs_me() ) return null; global $wpdb; $n = 0;
+	foreach ( $wpdb->get_results( 'SELECT peer, created_at FROM ' . cbm_sms_table() . " WHERE dir = 'cin' AND status = 'voicemail' AND is_read = 0", ARRAY_A ) as $x ) if ( strtotime( $x['created_at'] . ' UTC' ) > cbm_calls_seen( $x['peer'] ) ) $n++; return $n;
 }
 
 /* ---------- whom to call today ---------- */
@@ -53,9 +65,21 @@ function cbm_home_lists() {
 }
 /** Calls of the last 7 days that were answered and have no subject yet. */
 function cbm_subj_none() { global $wpdb; return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . cbm_sms_table() . " WHERE dir IN ('cal','cin') AND status = 'done' AND subj = '' AND peer <> 'private' AND created_at > %s", gmdate( 'Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS ) ) ); }
-function cbm_home_state() { list( $t, $c ) = cbm_home_wait(); list( $l, $e ) = cbm_home_lists(); return array( 'texts' => $t, 'calls' => $c, 'lists' => $l, 'err' => $e, 'nosubj' => cbm_subj_none(), 'crm' => cbm_civi() ? 1 : 0 ); }
+/** Not now: {number: [until, since]}. A new text or call from them ends it early. */
+function cbm_home_snz() { return array_filter( cbm_grp_opt( 'cbm_home_snz' ), function ( $x ) { return is_array( $x ) && $x[0] > time(); } ); }
+function cbm_home_state() {
+	list( $t, $c ) = cbm_home_wait(); list( $l, $e ) = cbm_home_lists(); $z = cbm_home_snz(); $s = array();
+	$no = function ( $x ) use ( $z, &$s ) { $q = $z[ $x['peer'] ] ?? null; if ( ! $q || strtotime( $x['at'] ) > $q[1] ) return true; $s[ $x['peer'] ] = $x + array( 'until' => gmdate( 'Y-m-d\TH:i:s\Z', $q[0] ) ); return false; };
+	$t = array_values( array_filter( $t, $no ) ); $c = array_values( array_filter( $c, $no ) ); usort( $s, function ( $a, $b ) { return strcmp( $a['until'], $b['until'] ); } );
+	return array( 'texts' => $t, 'calls' => $c, 'snz' => $s, 'lists' => $l, 'err' => $e, 'nosubj' => cbm_subj_none(), 'crm' => cbm_civi() ? 1 : 0 );
+}
 function cbm_home_r( WP_REST_Request $q ) {
 	if ( 'GET' === $q->get_method() ) { if ( function_exists( 'cbm_ph_sync' ) ) { cbm_ph_sync(); cbm_call_settle(); } return cbm_home_state(); } $do = (string) $q['do'];
+	if ( 'seen' === $do ) { $p = '' === (string) $q['peer'] ? '' : cbm_sms_e164( $q['peer'] ); if ( false === $p || null === $p ) return cbm_line_bad( 'This number was not found.' ); cbm_calls_see( (string) $p ); return array( 'vmn' => cbm_ph_fresh() ); }
+	if ( 'snooze' === $do ) {
+		$p = cbm_sms_e164( $q['peer'] ); $u = (int) $q['until']; if ( ! $p || ( $u && ( $u <= time() || $u > time() + 60 * DAY_IN_SECONDS ) ) ) return cbm_line_bad( 'This could not be saved.' );
+		cbm_class_do( 'cbm_home_snz', function ( $l ) use ( $p, $u ) { $l = array_filter( $l, function ( $x ) { return is_array( $x ) && $x[0] > time(); } ); if ( $u ) $l[ $p ] = array( $u, time() ); else unset( $l[ $p ] ); return $l; } ); return array( 'ok' => 1 );
+	}
 	if ( 'mine' === $do ) { $p = cbm_sms_e164( $q['peer'] ); if ( ! $p ) return cbm_line_bad( 'This number cannot be added.' ); $on = '1' === (string) $q['on']; $full = false; cbm_class_do( 'cbm_home_mine', function ( $l ) use ( $p, $on, &$full ) { if ( ! $on ) unset( $l[ $p ] ); elseif ( count( $l ) >= 300 ) $full = true; else $l[ $p ] = time(); return $l; } ); if ( $full ) return cbm_line_bad( 'Your call list is full (300 people).' ); if ( $on ) cbm_class_do( 'cbm_home_done', function ( $l ) use ( $p ) { unset( $l[ "mine|$p|" ] ); return $l; } ); return array( 'mine' => $on ); }
 	$k = (string) $q['key']; if ( ! preg_match( '/^(bday|hbday|yahr|thanks|first|new|mine|lapsed)\|\+?\d{8,15}\|(\d{4}-\d\d-\d\d)?$/', $k ) || ! in_array( $do, array( 'done', 'skip', 'undo' ), true ) ) return cbm_line_bad( 'This could not be saved.' );
 	if ( 'done' === $do && 0 === strpos( $k, 'mine|' ) ) { $p = explode( '|', $k )[1]; cbm_class_do( 'cbm_home_mine', function ( $l ) use ( $p ) { unset( $l[ $p ] ); return $l; } ); return array( 'ok' => 1 ); }

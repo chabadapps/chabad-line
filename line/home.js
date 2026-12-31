@@ -16,15 +16,67 @@ window.CBSHome = function (K) {
 	function hit(x, q) { return !q || (K.label(x) + ' ' + x.num + ' ' + (x.why || x.body || '')).toLowerCase().indexOf(q.toLowerCase()) > -1; }
 	function row(x, vm) { return '<button type="button" class="sms-row" data-hm="open" data-p="' + E(x.peer) + '">' + K.av(x) + '<span class="sms-t"><b dir="auto">' + E(K.label(x)) + '</b><span dir="auto">' + E(vm ? x.vm ? 'Voicemail' + (x.body ? ': ' + x.body : '') : 'Missed call' : x.body) + '</span></span><time>' + K.short(x.at) + '</time></button>'; }
 	var more = {};
-	function box1(k, ttl, l, vm, q) { l = l.filter(function (x) { return hit(x, q); }); var n = more[k] || q ? 100 : 3; if (!l.length) return ''; return '<h3 class="sms-sec">' + ttl + ' <i class="hm-n">' + l.length + '</i></h3><div class="sms-card hm-c">' + l.slice(0, n).map(function (x) { return row(x, vm); }).join('') + (l.length > n ? '<button type="button" class="sms-op hm-all" data-hm="more" data-k="' + k + '"><span>Show all ' + l.length + '</span></button>' : '') + '</div>'; }
+	function wait(p) { return H ? H.texts.concat(H.calls, H.snz || []).some(function (x) { return x.peer === p; }) : null; } // null: not known yet
+	function seen(p) { // looked at: the red number goes away, the call stays until it is answered or marked
+		if (H) H.calls.forEach(function (x) { if (!p || x.peer === p) x['new'] = false; }); return post('home', { 'do': 'seen', peer: p || '' }).then(function (d) { K.C.vmn = d.vmn; K.tabs(); }).catch(function () {});
+	}
+	function clear(p) { // taken care of, or no reply needed. A new text or call from them brings them back
+		var post1 = function (on) { return post('done', { peer: p, on: on }); }, was = H && { t: H.texts, c: H.calls, s: H.snz }, no = function (x) { return x.peer !== p; };
+		if (H) { H.texts = H.texts.filter(no); H.calls = H.calls.filter(no); H.snz = (H.snz || []).filter(no); } K.draw(); K.redraw();
+		post1(1).then(function () { load(true); K.calls(); T.toast('Marked as done.', 'Undo', function () { post1(0).then(function () { load(true); K.calls(); }).catch(K.err); }); }).catch(function (y) { if (was && H) { H.texts = was.t; H.calls = was.c; H.snz = was.s; } K.draw(); K.err(y); });
+	}
+	function when(d) { return d.toDateString() === new Date().toDateString() ? 'at ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }); }
+	function snooze(b, p) { // not now: comes back by itself
+		var n = new Date(), at1 = function (days, h) { var d = new Date(); d.setDate(d.getDate() + days); d.setHours(h, 0, 0, 0); return d; }, w = n.getDay(), o = [['In 1 hour', new Date(+n + 36e5)]];
+		if (n.getHours() < 17 && w < 5) o.push(['This evening', at1(0, 19)]);
+		o.push(w === 5 ? ['Sunday morning', at1(2, 9)] : ['Tomorrow morning', at1(1, 9)]); if (w !== 0) o.push(['Monday morning', at1((8 - w) % 7 || 7, 9)]);
+		var seen1 = {}; K.pop(b, o.filter(function (x) { var k = +x[1]; if (seen1[k]) return false; return (seen1[k] = 1); }).map(function (x) { return [x[0], function () { snz(p, x[1]); }]; }));
+	}
+	function snz(p, d) {
+		post('home', { 'do': 'snooze', peer: p, until: d ? Math.round(d / 1000) : 0 }).then(function () { load(true); T.toast(d ? 'Back ' + when(d) + '.' : 'Back on the list.', d ? 'Undo' : '', d ? function () { snz(p, 0); } : null); }).catch(K.err);
+	}
+	// swipe a person on Home: to the right = done, to the left = snooze
+	(function () {
+		var s = null, end = function (ok) {
+			var g = s; s = null; if (!g || !g.on) return; var x = g.el.firstChild, go = ok && Math.abs(g.d) > Math.min(110, g.w * .3), back1 = function () { x.style.transition = 'transform .18s'; x.style.transform = ''; setTimeout(function () { g.el.classList.remove('ok', 'zz'); x.style.transition = ''; }, 190); };
+			if (go && navigator.vibrate) try { navigator.vibrate(10); } catch (e) {}
+			if (go && g.d > 0) { x.style.transition = 'transform .16s'; x.style.transform = 'translateX(100%)'; setTimeout(function () { clear(g.el.dataset.p); }, 170); return; }
+			back1(); if (go) setTimeout(function () { snooze(g.el.isConnected ? g.el : $('.sms-list'), g.el.dataset.p); }, 60);
+		};
+		document.addEventListener('touchstart', function (e) { var el = e.target.closest && e.target.closest('.hm-sw'); s = el && e.touches.length === 1 ? { el: el, x: e.touches[0].clientX, y: e.touches[0].clientY, d: 0, w: el.offsetWidth } : null; }, { passive: true });
+		document.addEventListener('touchmove', function (e) {
+			if (!s) return; var dx = e.touches[0].clientX - s.x, dy = e.touches[0].clientY - s.y; if (!s.on) { if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { s = null; return; } if (Math.abs(dx) < 12) return; s.on = true; s.x += dx > 0 ? 12 : -12; dx = e.touches[0].clientX - s.x; }
+			s.d = dx; s.el.classList.toggle('ok', dx > 0); s.el.classList.toggle('zz', dx < 0); s.el.classList.toggle('far', Math.abs(dx) > Math.min(110, s.w * .3)); s.el.firstChild.style.transform = 'translateX(' + dx + 'px)';
+		}, { passive: true });
+		document.addEventListener('touchend', function () { end(true); }); document.addEventListener('touchcancel', function () { end(false); });
+	})();
+	function snzBox() {
+		var l = H.snz || []; if (!l.length) return ''; return '<div class="sms-card hm-s hm-z"><button type="button" class="sms-op" data-hm="more" data-k="z" aria-expanded="' + !!more.z + '">' + li('zz') + '<span>Snoozed<small>They come back by themselves</small></span><b class="hm-b">' + l.length + '</b></button>' + (more.z ? l.map(function (x) { return '<div class="hm-x">' + row({ peer: x.peer, name: x.name, maybe: x.maybe, num: x.num, body: 'Back ' + when(new Date(x.until)), at: x.at }).replace(/<time>.*<\/time>/, '') + '<button type="button" class="hm-un" data-hm="unsnz" data-p="' + E(x.peer) + '">Bring back</button></div>'; }).join('') : '') + '</div>';
+	}
+	function box1(k, ttl, l, vm, q) { l = l.filter(function (x) { return hit(x, q); }); var n = more[k] || q ? 100 : 3; if (!l.length) return ''; return '<h3 class="sms-sec">' + ttl + (function () { var c = vm ? l.filter(function (x) { return x['new']; }).length : l.length; return c ? ' <i class="hm-n">' + c + '</i>' : ''; })() + '</h3><div class="sms-card hm-c">' + l.slice(0, n).map(function (x) { var w = vm ? 'Mark as done' : 'No reply needed'; return '<div class="hm-sw" data-p="' + E(x.peer) + '"><div class="hm-x">' + row(x, vm) + '<button type="button" class="sms-ib hm-ck" data-hm="clear" data-p="' + E(x.peer) + '" aria-label="' + w + ': ' + E(K.label(x)) + '" title="' + w + '">' + ic('check') + '</button></div></div>'; }).join('') + (l.length > n ? '<button type="button" class="sms-op hm-all" data-hm="more" data-k="' + k + '"><span>Show all ' + l.length + '</span></button>' : '') + '</div>'; }
+	var LI = { // a picture for every list
+		all: K.I.call, nosubj: K.I.note, zz: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.200 3.200.800-1.300-4.500-2.700V7z',
+		bday: 'M12 6c1.11 0 2-.9 2-2 0-.38-.1-.73-.29-1.03L12 0l-1.71 2.97c-.19.3-.29.65-.29 1.03 0 1.1.9 2 2 2zm6 3h-5V7h-2v2H6c-1.66 0-3 1.34-3 3v9c0 .55.45 1 1 1h16c.55 0 1-.45 1-1v-9c0-1.66-1.34-3-3-3zm1 11H5v-3c.9-.1 1.7-.4 2.300-1 .8.700 1.700 1 2.700 1s1.600-.3 2-.7c.4.400 1 .7 2 .7s1.900-.3 2.700-1c.6.600 1.400.900 2.300 1v3zm0-4.500c-.8 0-1.500-.4-2.300-1.200-.8.800-1.700 1.200-2.700 1.200s-1.500-.4-2-1c-.5.600-1 1-2 1s-1.900-.4-2.700-1.200C6.500 15.100 5.800 15.500 5 15.500V12c0-.55.45-1 1-1h12c.55 0 1 .45 1 1v3.500z',
+		hbday: 'M12 1.500 8.970 6.750H2.900L5.930 12 2.900 17.250h6.070L12 22.500l3.030-5.250h6.070L18.070 12l3.030-5.250h-6.070L12 1.500zm0 4 .720 1.250h-1.440L12 5.500zM6.360 8.750h1.450l-.72 1.250-.73-1.250zm3.760 0h3.760L15.760 12l-1.880 3.250h-3.760L8.240 12l1.880-3.250zm6.070 0h1.450l-.73 1.250-.72-1.250zM7.090 14l.72 1.250H6.360L7.090 14zm9.820 0 .73 1.250h-1.450l.72-1.250zm-5.630 3.250h1.440L12 18.500l-.72-1.250z',
+		yahr: 'M12 2c.5 3.500 6 6.700 6 12a6 6 0 0 1-12 0c0-2.300 1.100-4.200 2.500-5.700.3 1.400 1 2.200 1.800 2.500C10 7.600 10.600 4.600 12 2zm0 10.500c-1 1.200-2 2.200-2 3.500a2 2 0 0 0 4 0c0-1.300-1-2.300-2-3.500z',
+		thanks: K.I.heart,
+		first: 'M20 6h-2.180c.11-.31.18-.65.18-1a3 3 0 0 0-5.500-1.650l-.5.670-.5-.680A3 3 0 0 0 6 5c0 .35.070.690.180 1H4c-1.110 0-1.990.890-1.990 2L2 19c0 1.110.890 2 2 2h16c1.110 0 2-.890 2-2V8c0-1.110-.890-2-2-2zm-5-2a1 1 0 1 1 0 2 1 1 0 0 1 0-2zM9 4a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm11 15H4v-2h16v2zm0-5H4V8h5.080L7 10.830 8.620 12 12 7.400l3.380 4.600L17 10.830 14.920 8H20v6z',
+		'new': 'M15 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.670 0-8 1.340-8 4v2h16v-2c0-2.660-5.330-4-8-4z',
+		lapsed: 'M13 3a9 9 0 0 0-9 9H1l3.890 3.890.070.140L9 12H6a7 7 0 1 1 2.060 4.940l-1.420 1.420A9 9 0 1 0 13 3zm-1 5v5l4.280 2.540.720-1.210-3.500-2.080V8H12z',
+		mine: 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z' };
+	function li(k) { return '<i class="hm-i1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (LI[k] || LI.mine) + '"/></svg></i>'; }
+	function mail(p) { // opens Chabad Mail when it is here too, or else the person's own mail app
+		var d = PM[p] && PM[p].d, m = d && d.edit && d.edit.email; if (!m || !/^[^\s@"<>?&]+@[^\s@"<>?&]+$/.test(m)) return ''; return K.C.mail ? 'href="' + E(K.C.mail + '/?compose=1&to=' + encodeURIComponent(m)) + '" target="_blank" rel="noopener"' : 'href="mailto:' + E(encodeURIComponent(m).replace('%40', '@')) + '"';
+	}
 	function tab(q) {
 		if (!H) return '<p class="sms-none">' + (bad ? E(bad) : 'Loading…') + '</p>'; var a = all(), h = box1('t', 'Waiting for a reply', H.texts, false, q) + box1('c', 'Missed calls', H.calls, true, q);
 		if (q) { var s = {}, f = a.concat(list('lapsed')).filter(function (x) { return hit(x, q) && !s[x.peer] && (s[x.peer] = 1); }); return (h + (f.length ? '<h3 class="sms-sec">To call</h3><div class="sms-card hm-c">' + f.slice(0, 50).map(function (x) { return row({ peer: x.peer, name: x.name, num: x.num, body: x.why, at: '' }).replace(/<time>.*<\/time>/, ''); }).join('') + '</div>' : '')) || '<p class="sms-none">Nothing found on this page.</p>'; }
-		if (!h) h = '<p class="hm-ok">' + ic('check') + 'Everyone got an answer.</p>';
-		var r = function (k, t, n, sub) { return '<button type="button" class="sms-op" data-hm="list" data-k="' + k + '"' + (n ? '' : ' disabled') + '><span>' + t + (sub ? '<small>' + sub + '</small>' : '') + '</span><b class="hm-b">' + n + '</b></button>'; };
-		h += '<h3 class="sms-sec">To call today</h3><div class="sms-card">' + (a.length ? r('all', 'Everyone for today', a.length) : '') + H.lists.map(function (l) { return r(l.k, E(l.t), l.n, l.nop ? K.many(l.nop, 'more person has', 'more people have') + ' no phone number' : ''); }).join('') + (H.lists.length ? '' : '<p>' + (H.crm ? 'No one for today.' : 'Birthdays, gifts and new people show here when CiviCRM or Salesforce is connected.') + '</p>') + '</div>';
+		if (!h && !(H.snz || []).length) h = '<p class="hm-ok">' + ic('check') + 'Everyone got an answer.</p>'; h += snzBox();
+		var r = function (k, t, n, sub) { return '<button type="button" class="sms-op" data-hm="list" data-k="' + k + '"' + (n ? '' : ' disabled') + '>' + li(k) + '<span>' + t + (sub ? '<small>' + sub + '</small>' : '') + '</span><b class="hm-b">' + n + '</b></button>'; };
+		h += '<h3 class="sms-sec">By reason</h3><div class="sms-card">' + H.lists.map(function (l) { return r(l.k, E(l.t), l.n, l.nop ? K.many(l.nop, 'more person has', 'more people have') + ' no phone number' : ''); }).join('') + (H.lists.length ? '' : '<p>' + (H.crm ? 'No one for today.' : 'Birthdays, gifts and new people show here when CiviCRM or Salesforce is connected.') + '</p>') + '</div>';
+		if (a.length) h = '<button type="button" class="hm-go" data-hm="list" data-k="all">' + ic('call') + '<span><b>To call today</b><small dir="auto">' + E(a.slice(0, 3).map(function (x) { return K.label(x); }).join(', ') + (a.length > 3 ? ' and ' + (a.length - 3) + ' more' : '')) + '</small></span><i>' + a.length + '</i></button>' + h;
 		if (H.err) h += '<p class="sms-none">' + E(H.err) + '</p>';
-		if (H.nosubj) h += '<div class="sms-card hm-s"><button type="button" class="sms-op" data-hm="nosubj"><span>Calls without a subject<small>From the last 7 days</small></span><b class="hm-b">' + H.nosubj + '</b></button></div>'; return h;
+		if (H.nosubj) h += '<div class="sms-card hm-s"><button type="button" class="sms-op" data-hm="nosubj">' + li('nosubj') + '<span>Calls without a subject<small>From the last 7 days</small></span><b class="hm-b">' + H.nosubj + '</b></button></div>'; return h;
 	}
 
 	/* ---- one person after another: #today ---- */
@@ -33,15 +85,15 @@ window.CBSHome = function (K) {
 		var e = $('.hm-t') || K.subPage('To call', 'hm-t'); if (!H) { load(); return; } var n = names(); if (!n.some(function (x) { return x[0] === sel; })) sel = 'all'; if (sel === 'all' && !all().length && list('lapsed').length) sel = 'lapsed';
 		var l = list(sel), i = 0; l.forEach(function (x, j) { if (x.peer === at[sel]) i = j; }); var x = l[i], h = '<div class="hm-f" role="group" aria-label="Lists">' + n.filter(function (y) { return list(y[0]).length; }).map(function (y) { return '<button type="button" data-hm="pick" data-k="' + y[0] + '" aria-pressed="' + (y[0] === sel) + '">' + E(y[1]) + ' ' + list(y[0]).length + '</button>'; }).join('') + '</div>';
 		if (!x) { e.innerHTML = h + '<p class="hm-ok">' + ic('check') + 'You are done for today.</p>'; return; } var p = E(x.peer), next = l.slice(i + 1).concat(l.slice(0, i)), mine = x.keys.some(function (k) { return k.indexOf('mine|') === 0; });
-		h += '<div class="sms-card hm-p">' + K.av(x) + '<h2 dir="auto">' + E(K.label(x)) + '</h2><p>' + E(x.why) + '</p><p>' + E(x.num) + '</p>' + K.acts(x) + '<div class="hm-d"><button type="button" class="big" data-hm="done" data-p="' + p + '">Done</button><button type="button" data-hm="skip" data-p="' + p + '">Skip for today</button></div>' + (mine ? '<button type="button" class="hm-l" data-hm="done" data-p="' + p + '">Remove from my call list</button>' : '') + '</div>';
-		if (next.length) h += '<h3>Up next</h3><div class="sms-card hm-c">' + next.slice(0, 40).map(function (y) { return '<button type="button" class="sms-row" data-hm="at" data-p="' + E(y.peer) + '">' + K.av(y) + '<span class="sms-t"><b dir="auto">' + E(K.label(y)) + '</b><span dir="auto">' + E(y.why) + '</span></span></button>'; }).join('') + '</div>';
+		h += '<div class="sms-card hm-p">' + K.av(x) + '<h2 dir="auto">' + E(K.label(x)) + '</h2><p>' + E(x.why) + '</p><p>' + E(x.num) + '</p><button type="button" class="hm-call" data-a="cl" data-p="' + p + '">' + ic('call') + '<span>Call</span></button>' + K.acts(x).replace(/<button type="button" data-a="cl"[\s\S]*?<\/button>/, '') + '<div class="hm-d"><button type="button" data-hm="done" data-p="' + p + '">Done</button><button type="button" data-hm="skip" data-p="' + p + '">Skip for today</button></div>' + (mine ? '<button type="button" class="hm-l" data-hm="done" data-p="' + p + '">Remove from my call list</button>' : '') + '</div>';
+		if (next.length) h += '<h3>Up next</h3><div class="sms-card hm-c">' + next.slice(0, 40).map(function (y) { return '<div class="hm-x"><button type="button" class="sms-row" data-hm="at" data-p="' + E(y.peer) + '">' + K.av(y) + '<span class="sms-t"><b dir="auto">' + E(K.label(y)) + '</b><span dir="auto">' + E(y.why) + '</span></span></button><button type="button" class="sms-ib" data-hm="off" data-p="' + E(y.peer) + '" aria-label="Remove ' + E(K.label(y)) + '" title="Remove">' + ic('close') + '</button></div>'; }).join('') + '</div>';
 		e.innerHTML = h;
 	}
-	function mark(p, what) { // done or skipped, on every list this person was shown from
-		var l = list(sel), i = -1; l.forEach(function (x, j) { if (x.peer === p) i = j; }); if (i < 0) return; var x = l[i], nx = l[i + 1] || l[0]; at[sel] = nx && nx.peer !== p ? nx.peer : ''; var old = JSON.stringify(H);
-		H.lists.forEach(function (y) { var n = y.items.length; y.items = y.items.filter(function (z) { return x.keys.indexOf(z.key) < 0; }); y.n -= n - y.items.length; }); H.lists = H.lists.filter(function (y) { return y.n || y.nop; }); today(); K.draw(); var s = $('.hm-t'); if (s) s.scrollTop = 0;
+	function mark(p, what, off) { // done or skipped, on every list this person was shown from
+		var l = list(sel), i = -1; l.forEach(function (x, j) { if (x.peer === p) i = j; }); if (i < 0) return; var x = l[i], nx = l[i + 1] || l[0], was = at[sel], y0 = ($('.hm-t') || {}).scrollTop; if (!off) at[sel] = nx && nx.peer !== p ? nx.peer : ''; var old = JSON.stringify(H);
+		H.lists.forEach(function (y) { var n = y.items.length; y.items = y.items.filter(function (z) { return x.keys.indexOf(z.key) < 0; }); y.n -= n - y.items.length; }); H.lists = H.lists.filter(function (y) { return y.n || y.nop; }); today(); K.draw(); var s = $('.hm-t'); if (s) s.scrollTop = off ? y0 : 0;
 		var go = function (d) { return Promise.all(x.keys.map(function (k) { return post('home', { 'do': d, key: k }); })); };
-		go(what).then(function () { T.toast(K.label(x) + (what === 'done' ? ': done.' : ' comes back tomorrow.'), 'Undo', function () { go('undo').then(function () { at[sel] = p; load(); }).catch(K.err); }); }).catch(function (y) { H = JSON.parse(old); today(); K.draw(); K.err(y); });
+		go(what).then(function () { T.toast(K.label(x) + (off ? ' was removed.' : what === 'done' ? ': done.' : ' comes back tomorrow.'), 'Undo', function () { go('undo').then(function () { at[sel] = off ? was : p; load(); }).catch(K.err); }); }).catch(function (y) { H = JSON.parse(old); today(); K.draw(); K.err(y); });
 	}
 
 	/* ---- what a call was about ---- */
@@ -123,12 +175,12 @@ window.CBSHome = function (K) {
 
 	function click(b) {
 		var d = b.dataset, a = d.hm, p = d.p;
-		if (a === 'open') K.go(p); if (a === 'rx') react(b, { id: d.id }); if (a === 'more') { more[d.k] = 1; K.draw(); } if (a === 'list') { sel = d.k; at = {}; if (K.open() === 'today') today(); else K.to('#today'); } if (a === 'nosubj') K.nosubj();
-		if (a === 'pick') { sel = d.k; today(); } if (a === 'at') { at[sel] = p; today(); $('.hm-t').scrollTop = 0; } if (a === 'done' || a === 'skip') mark(p, a);
+		if (a === 'open') { if (H && H.calls.some(function (x) { return x.peer === p && x['new']; })) seen(p); K.go(p); } if (a === 'clear') clear(p); if (a === 'unsnz') snz(p, 0); if (a === 'rx') react(b, { id: d.id }); if (a === 'more') { more[d.k] = d.k === 'z' ? !more.z : 1; K.draw(); } if (a === 'list') { sel = d.k; at = {}; if (K.open() === 'today') today(); else K.to('#today'); } if (a === 'nosubj') K.nosubj();
+		if (a === 'pick') { sel = d.k; today(); } if (a === 'at') { at[sel] = p; today(); $('.hm-t').scrollTop = 0; } if (a === 'done' || a === 'skip') mark(p, a); if (a === 'off') mark(p, 'done', true);
 		if (a === 'subj') setSubj(d, b.getAttribute('aria-pressed') === 'true' ? '' : d.s).catch(K.err); if (a === 'other') other({ id: d.id, p: p });
 		if (a === 'who') getP(p, d.c); if (a === 'edit') edit(p); if (a === 'card') vcard(p); if (a === 'see') location.hash = '#i/' + encodeURIComponent(p);
 		if (a === 'mine') { var on = PM[p].d.mine ? 0 : 1; post('home', { 'do': 'mine', peer: p, on: on }).then(function () { PM[p].d.mine = on; K.redraw(); T.toast(on ? 'Added to your call list, on Home.' : 'Removed from your call list.'); load(true); }).catch(K.err); }
 		if (a === 'suggest') suggest(b); if (a === 'use') { put(b.textContent); $('.hm-sg').innerHTML = ''; } if (a === 'nosg') $('.hm-sg').innerHTML = ''; if (a === 'saved') K.replyPop(b); if (a === 'later') K.timeDlg('text', K.open()); if (a === 'mic') record();
 	}
-	return { tab: tab, load: load, click: click, today: today, subj: subj, needs: needs, chips: chips, person: person, react: react, tools: tools, mic: mic, event: event, set: set, setHtml: setHtml };
+	return { tab: tab, snooze: snooze, seen: seen, wait: wait, clear: clear, mail: mail, load: load, click: click, today: today, subj: subj, needs: needs, chips: chips, person: person, react: react, tools: tools, mic: mic, event: event, set: set, setHtml: setHtml };
 };
