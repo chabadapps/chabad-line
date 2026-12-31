@@ -17,7 +17,7 @@ See it with made-up people: https://www.chabadapps.com/line/
 - **Schedule send**: touch the plane with the clock next to your message and choose a time. The text goes out at that time, also when your phone is off, and the conversation shows how long is left. You can change it, send it now or cancel it.
 - **Trash**: deleted conversations can be brought back for 30 days. One-time sign-in codes are deleted by themselves after 24 hours.
 - **Calls** from your Chabad number, over the internet or by regular phone. Recording, phone hours and blocking.
-- **A dialer** that finds people by name or number while you type.
+- **A dialer** that finds people by name or number while you type, with speed dial and key sounds.
 - **Your phone’s text size**, or your own text size, zoom, light or dark, and message color, in Settings.
 - **A phone menu you control from the app**, in the Greetings tab. Turn any number on or off, change one sentence by typing or recording it, open smaller menus, and ring one phone or several at once: whoever takes the call first gets it. Announcements start and stop by themselves, or come back every year before a holiday, candle lighting times fill in by themselves, and you can try it all without calling.
 - **Pause calls**: every call or only one number of the menu, now, on a date or every week. The caller hears it ring as always and then your answering machine, and no phone rings on your side.
