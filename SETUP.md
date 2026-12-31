@@ -119,7 +119,7 @@ Twilio asks your website what to do with every call. When the website does not a
 
    Without the first one, the greeting would begin again after every message.
 4. Copy the URL of `Spare greeting`. Open your phone number in Twilio, and under *Voice* find what to do when the *primary handler fails*. Choose *Webhook*, paste the URL, and save. Do not change *A call comes in*: that stays your own website.
-5. In the app, open *System status*. *Spare greeting* now says *Working*.
+5. In the app, open Settings, *System status*. *Spare greeting* now says *Working*.
 
 **Good to know**
 
