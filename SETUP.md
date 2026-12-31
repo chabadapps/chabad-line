@@ -28,7 +28,7 @@ ChabadOne is built on Salesforce. In Setup, *Your donor database*, choose Salesf
 
 Try it with one person first, and look in Salesforce that what was saved is right.
 
-You need to be the administrator of that Salesforce. If you are not, send these steps to whoever is, or ask ChabadOne’s support if they allow it.
+You are the administrator of your Salesforce, so you can do these steps yourself. If someone else set it up for you, send them these steps.
 
 1. In Salesforce, press the gear, then Setup. Search for *External Client App Manager* and press *New External Client App*.
 2. Name it Chabad Line and fill in your email. Under *API*, turn on *Enable OAuth*. As the callback URL give the address of your app (it is not used). Add the scope *Manage user data via APIs (api)*, turn on *Enable Client Credentials Flow*, and press Create.
