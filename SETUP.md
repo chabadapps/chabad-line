@@ -138,6 +138,7 @@ Phone companies only deliver texts from a registered number. Register it in the 
 - Behind Cloudflare, add `define( 'CBL_CLOUDFLARE', true );` to `config.php`, so that wrong passwords are counted for each visitor.
 - Recording a call: in some states everyone on the call has to agree.
 - Made `config.php` by hand? Open the address: it asks for the key in that file and then who signs in first.
+- **New in 4.0:** follow-ups, questions by text, answers to group texts that are counted, private conversations, System status, more help from Claude, and a sign-in for AI assistants. The menu at the top is short: the tools are under *Community tools*, and reports and the team under *Management*.
 - **New in 3.0:** the bottom bar is Home, Phone, Messages, Contacts and Call Flow. Calls and voicemail are together under Phone, the keypad opens from the round button there, and the Menu tab is now called Call Flow.
 - To update: replace everything except `config.php` and `data/`. Your settings, messages and menu stay. Coming from 1.1, your phone menu from Setup moves into the Call Flow tab. If you gave Setup a recording of your own, it keeps playing until you switch on the menu at the bottom of the Call Flow tab. To cut recordings into parts, run `bash programs/setup.sh` once more.
 
