@@ -97,9 +97,27 @@ Phone companies only deliver texts from a registered number. Register it in the 
 - **New in 3.0:** the bottom bar is Home, Phone, Messages, Contacts and Greetings. Calls and voicemail are together under Phone, the keypad opens from the round button there, and the Menu tab is now called Greetings.
 - To update: replace everything except `config.php` and `data/`. Your settings, messages and menu stay. Coming from 1.1, your phone menu from Setup moves into the Greetings tab. If you gave Setup a recording of your own, it keeps playing until you switch on the menu at the bottom of the Greetings tab. To cut recordings into parts, run `bash programs/setup.sh` once more.
 
+## Easy addresses, and Cloudflare
+
+Recommended addresses, because they are easy to remember: `mail.yoursite.org` for Chabad Mail, `stats.yoursite.org` for Chabad Stats and `line.yoursite.org` for Chabad Line. If one is already used, for example `mail.` for your webmail, leave it alone and pick another, like `email.`.
+
+If your domain is at Cloudflare (the free account is enough), Claude can do that part for you:
+
+1. **Make a token with full access** (recommended, so Claude doesn't get stuck halfway). On dash.cloudflare.com: **My Profile → API Tokens → Create Token → Create Custom Token**. Under *Permissions* add the **Account** and **Zone** permissions Claude needs, each with **Edit**. At least these Zone ones: DNS, Zone, Zone Settings, SSL and Certificates, Cache Rules, Cache Purge, Zone WAF. Under *Account Resources* choose your account, and under *Zone Resources* choose **All zones**. Leave out *Billing*, which none of this needs. Use a token and not the *Global API Key*: a token can be deleted by itself at any time. If you want to give less, choose **Specific zone → your domain**; that is enough for these apps.
+2. **Keep it on the server**, in a file only you can read. It is shown once. Put it there yourself instead of pasting it into a chat:
+   ```bash
+   mkdir -p ~/.cloudflare && chmod 700 ~/.cloudflare
+   read -rsp "Token: " T && printf %s "$T" > ~/.cloudflare/token && chmod 600 ~/.cloudflare/token; unset T
+   ```
+   Then tell Claude the token is in `~/.cloudflare/token`.
+3. **Ask for a wildcard.** One DNS record, type A, name `*`, pointing at the server's IP address, with the proxy (orange cloud) on. Every address you didn't set up separately then reaches your server, so a new app needs no DNS change. Addresses that already have their own record stay as they are.
+4. **The server still has to know each address:** add the subdomain there, with its own folder and HTTPS. A free Cloudflare *Origin Certificate* for `yoursite.org` and `*.yoursite.org` covers all of them, as long as the proxy stays on.
+
+Whoever has this token controls your domain, so never put it in a file that visitors can open, in GitHub or in an email. To take the access back, delete the token on the same Cloudflare page.
+
 ## On a free Oracle server
 
-A new Oracle Cloud server needs two things that other hosting usually has already.
+A new Oracle Cloud server needs two things that other hosting usually has already. It also has no control panel. You don't need one, but if you want a screen for websites, databases and backups, install it first, on the empty server: [HestiaCP](https://hestiacp.com/) is free and runs on Oracle's Arm servers (also open port 8083 for it), or Plesk with a license.
 
 **1. Open it to visitors.** A new server is closed to the internet, except for signing in to it (SSH). So the app can be installed correctly and its address still doesn't open. There are two locks, and both have to be opened for ports 80 and 443:
 
