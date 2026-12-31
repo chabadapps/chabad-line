@@ -26,24 +26,25 @@ window.CBSHome = function (K) {
 		post1(1).then(function () { load(true); K.calls(); T.toast('Marked as done.', 'Undo', function () { post1(0).then(function () { load(true); K.calls(); }).catch(K.err); }); }).catch(function (y) { if (was && H) { H.texts = was.t; H.calls = was.c; H.snz = was.s; } K.draw(); K.err(y); });
 	}
 	function when(d) { return d.toDateString() === new Date().toDateString() ? 'at ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }); }
-	function snooze(b, p) { // not now: comes back by itself
+	function snooze(b, p, msg) { // not now: comes back by itself
 		var n = new Date(), at1 = function (days, h) { var d = new Date(); d.setDate(d.getDate() + days); d.setHours(h, 0, 0, 0); return d; }, w = n.getDay(), o = [['In 1 hour', new Date(+n + 36e5)]];
 		if (n.getHours() < 17 && w < 5) o.push(['This evening', at1(0, 19)]);
 		o.push(w === 5 ? ['Sunday morning', at1(2, 9)] : ['Tomorrow morning', at1(1, 9)]); if (w !== 0) o.push(['Monday morning', at1((8 - w) % 7 || 7, 9)]);
-		var seen1 = {}; K.pop(b, o.filter(function (x) { var k = +x[1]; if (seen1[k]) return false; return (seen1[k] = 1); }).map(function (x) { return [x[0], function () { snz(p, x[1]); }]; }));
+		var seen1 = {}; K.pop(b, o.filter(function (x) { var k = +x[1]; if (seen1[k]) return false; return (seen1[k] = 1); }).map(function (x) { return [x[0], function () { snz(p, x[1], msg); }]; }));
 	}
-	function snz(p, d) {
-		post('home', { 'do': 'snooze', peer: p, until: d ? Math.round(d / 1000) : 0 }).then(function () { load(true); T.toast(d ? 'Back ' + when(d) + '.' : 'Back on the list.', d ? 'Undo' : '', d ? function () { snz(p, 0); } : null); }).catch(K.err);
+	function snz(p, d, msg) {
+		post('home', { 'do': 'snooze', peer: p, until: d ? Math.round(d / 1000) : 0, msg: msg ? 1 : 0 }).then(function () { load(true); K.load(); T.toast(d ? 'Back ' + when(d) + '.' : 'Back on the list.', d ? 'Undo' : '', d ? function () { snz(p, 0); } : null); }).catch(K.err);
 	}
-	// swipe a person on Home: to the right = done, to the left = snooze
+	// swipe a person on Home: to the right = done, to the left = snooze. In Messages: to the right = read or unread
 	(function () {
 		var s = null, end = function (ok) {
 			var g = s; s = null; if (!g || !g.on) return; var x = g.el.firstChild, go = ok && Math.abs(g.d) > Math.min(110, g.w * .3), back1 = function () { x.style.transition = 'transform .18s'; x.style.transform = ''; setTimeout(function () { g.el.classList.remove('ok', 'zz'); x.style.transition = ''; }, 190); };
 			if (go && navigator.vibrate) try { navigator.vibrate(10); } catch (e) {}
+			if (go && g.d > 0 && g.el.dataset.ms) { back1(); setTimeout(function () { K.mark([g.el.dataset.p], K.unread(g.el.dataset.p) ? 'read' : 'unread'); }, 200); return; }
 			if (go && g.d > 0) { x.style.transition = 'transform .16s'; x.style.transform = 'translateX(100%)'; setTimeout(function () { clear(g.el.dataset.p); }, 170); return; }
-			back1(); if (go) setTimeout(function () { snooze(g.el.isConnected ? g.el : $('.sms-list'), g.el.dataset.p); }, 60);
+			back1(); if (go) setTimeout(function () { snooze(g.el.isConnected ? g.el : $('.sms-list'), g.el.dataset.p, !!g.el.dataset.ms); }, 60);
 		};
-		document.addEventListener('touchstart', function (e) { var el = e.target.closest && e.target.closest('.hm-sw'); s = el && e.touches.length === 1 ? { el: el, x: e.touches[0].clientX, y: e.touches[0].clientY, d: 0, w: el.offsetWidth } : null; }, { passive: true });
+		document.addEventListener('touchstart', function (e) { var el = e.target.closest && e.target.closest('.hm-sw'); s = el && e.touches.length === 1 && !e.target.closest('.hm-un') ? { el: el, x: e.touches[0].clientX, y: e.touches[0].clientY, d: 0, w: el.offsetWidth } : null; }, { passive: true });
 		document.addEventListener('touchmove', function (e) {
 			if (!s) return; var dx = e.touches[0].clientX - s.x, dy = e.touches[0].clientY - s.y; if (!s.on) { if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { s = null; return; } if (Math.abs(dx) < 12) return; s.on = true; s.x += dx > 0 ? 12 : -12; dx = e.touches[0].clientX - s.x; }
 			s.d = dx; s.el.classList.toggle('ok', dx > 0); s.el.classList.toggle('zz', dx < 0); s.el.classList.toggle('far', Math.abs(dx) > Math.min(110, s.w * .3)); s.el.firstChild.style.transform = 'translateX(' + dx + 'px)';
@@ -129,8 +130,8 @@ window.CBSHome = function (K) {
 	/* ---- reactions ---- */
 	function react(el, m) { K.pop(el, [['love', '❤️  Love'], ['like', '👍  Like'], ['ha', '😂  Haha'], ['wow', '‼️  Emphasize'], ['what', '❓  Question'], ['no', '👎  Dislike']].map(function (r) { return [r[1], function () { var p = K.open(); post('react', { id: m.id, r: r[0] }).then(function () { K.thread(p); load(true); }).catch(K.err); }]; })); }
 
-	/* ---- above the box for writing: suggestions, saved replies, send later; and the microphone ---- */
-	function tools(p) { if (!/^\+/.test(p)) return ''; var o = ln(), b = function (a, i, t) { return '<button type="button" data-hm="' + a + '">' + (i ? ic(i) : '') + t + '</button>'; }; sg = null; return '<div class="hm-sg" aria-live="polite"></div><div class="hm-q hm-tl">' + (+o.aikey && +o.suggest ? b('suggest', 'spark', 'Suggest replies') : '') + (+o.replies ? b('saved', '', 'Saved replies') : '') + (o.later === undefined || +o.later ? b('later', '', 'Send later') : '') + '</div>'; }
+	/* ---- above the box for writing: suggestions; and the microphone ---- */
+	function tools(p) { if (!/^\+/.test(p)) return ''; var o = ln(), b = function (a, i, t) { return '<button type="button" data-hm="' + a + '">' + (i ? ic(i) : '') + t + '</button>'; }; sg = null; return '<div class="hm-sg" aria-live="polite"></div><div class="hm-q hm-tl">' + (+o.aikey && +o.suggest ? b('suggest', 'spark', 'Suggest replies') : '') + '</div>'; }
 	function suggest(bt) {
 		var p = K.open(), e = $('.hm-sg'); if (!e || sg === 1) return; sg = 1; bt.disabled = true; e.innerHTML = '<p>Thinking…</p>';
 		post('suggest', { peer: p }).then(function (d) { if (K.open() !== p || !e.isConnected) return; e.innerHTML = d.replies.map(function (r) { return '<button type="button" data-hm="use" dir="auto">' + E(r) + '</button>'; }).join('') + '<button type="button" class="x" data-hm="nosg">Close</button>'; }).catch(function (x) { if (e.isConnected) e.innerHTML = ''; K.err(x); }).then(function () { sg = null; bt.disabled = false; });
@@ -180,7 +181,7 @@ window.CBSHome = function (K) {
 		if (a === 'subj') setSubj(d, b.getAttribute('aria-pressed') === 'true' ? '' : d.s).catch(K.err); if (a === 'other') other({ id: d.id, p: p });
 		if (a === 'who') getP(p, d.c); if (a === 'edit') edit(p); if (a === 'card') vcard(p); if (a === 'see') location.hash = '#i/' + encodeURIComponent(p);
 		if (a === 'mine') { var on = PM[p].d.mine ? 0 : 1; post('home', { 'do': 'mine', peer: p, on: on }).then(function () { PM[p].d.mine = on; K.redraw(); T.toast(on ? 'Added to your call list, on Home.' : 'Removed from your call list.'); load(true); }).catch(K.err); }
-		if (a === 'suggest') suggest(b); if (a === 'use') { put(b.textContent); $('.hm-sg').innerHTML = ''; } if (a === 'nosg') $('.hm-sg').innerHTML = ''; if (a === 'saved') K.replyPop(b); if (a === 'later') K.timeDlg('text', K.open()); if (a === 'mic') record();
+		if (a === 'suggest') suggest(b); if (a === 'use') { put(b.textContent); $('.hm-sg').innerHTML = ''; } if (a === 'nosg') $('.hm-sg').innerHTML = ''; if (a === 'mic') record();
 	}
 	return { tab: tab, snooze: snooze, seen: seen, wait: wait, clear: clear, mail: mail, load: load, click: click, today: today, subj: subj, needs: needs, chips: chips, person: person, react: react, tools: tools, mic: mic, event: event, set: set, setHtml: setHtml };
 };

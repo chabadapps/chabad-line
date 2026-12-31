@@ -1,7 +1,7 @@
 /* Chabad Line: the tab "Menu". What callers hear, and where every number goes. Server: menu-tab.php. Started by messages.js, never for helpers. */
 window.CBSMenu = function (K) {
 	'use strict';
-	var T = K.T, E = K.T.esc, ic = K.ic, S = null, at = '', tk = '', order = false, lastH = '', pollT, seq = 0;
+	var T = K.T, E = K.T.esc, ic = K.ic, S = null, at = '', tk = '', order = false, lastH = '', pollT, seq = 0, ed = false; // ed: the switches in the list show only after the pencil on top is tapped, so nothing is turned off by mistake
 	var P = {
 		pause: 'M6 19h4V5H6v14zm8-14v14h4V5h-4z',
 		play: 'M8 5v14l11-7z', stop: 'M7 7h10v10H7z', horn: 'M18 11v2h4v-2h-4zm-2 6.6 3.2 2.4 1.2-1.6-3.2-2.4zM20.4 5.6 19.2 4 16 6.4l1.2 1.6zM4 9c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h1v4h2v-4h1l5 3V6L8 9H4zm11.5 3c0-1.3-.6-2.5-1.5-3.4v6.7c.9-.8 1.5-2 1.5-3.3z',
@@ -83,18 +83,19 @@ window.CBSMenu = function (K) {
 	function row(x, m, n) {
 		var pu = pz(m + '.' + x.id), d = pu ? 'Paused until ' + tsw(pu) : days(x), off = !+x.on || (x.to2 && x.to2 < ymd()) || (x.from && x.from > ymd()), h = S.hits[m + '.' + x.id], sub = x.k === 'say' ? line(x) : !x.snd.length && +x.on ? does(x) + ' · not announced' : does(x);
 		if (order) return '<div class="mn-r' + (off ? ' off' : '') + '">' + bd(x) + '<span class="mn-t"><b dir="auto">' + E(x.name) + '</b></span><button type="button" class="mn-mv" data-m="up" data-id="' + x.id + '" aria-label="Move up"' + (n[0] ? '' : ' disabled') + '>' + sv('up') + '</button><button type="button" class="mn-mv" data-m="dn" data-id="' + x.id + '" aria-label="Move down"' + (n[1] ? '' : ' disabled') + '>' + sv('dn') + '</button></div>';
-		return '<div class="mn-r' + (off ? ' off' : '') + '"><button type="button" class="mn-go" data-go="i/' + m + '/' + x.id + '">' + bd(x) + '<span class="mn-t"><b dir="auto">' + E(x.name) + '</b><small dir="auto">' + E(sub) + '</small>' + (d ? '<em>' + d + '</em>' : '') + '</span></button><label class="mn-sw"><input type="checkbox" role="switch" data-m="on" data-mn="' + m + '" data-id="' + x.id + '" aria-label="' + E(x.name) + '"' + (+x.on ? ' checked' : '') + '></label></div>';
+		return '<div class="mn-r' + (off ? ' off' : '') + '"><button type="button" class="mn-go" data-go="i/' + m + '/' + x.id + '">' + bd(x) + '<span class="mn-t"><b dir="auto">' + E(x.name) + '</b><small dir="auto">' + E(sub) + '</small>' + (d ? '<em>' + d + '</em>' : '') + '</span></button>' + swt(+x.on, '<label class="mn-sw"><input type="checkbox" role="switch" data-m="on" data-mn="' + m + '" data-id="' + x.id + '" aria-label="' + E(x.name) + '"' + (+x.on ? ' checked' : '') + '></label>') + '</div>';
 	}
 	function bd(x) { return x.k === 'say' ? rd('wave', 'say') : '<i class="mn-n' + (x.key === '*' ? ' ast' : '') + '">' + E(x.key) + '</i>'; }
 	/* a computer has room: on the left the pages, on the right the menu itself with its words (at = 'home') */
 	var WD = window.matchMedia('(min-width: 783px)'); function wide() { return WD.matches; }
 	if (WD.addEventListener) WD.addEventListener('change', function () { K.size(); });
 	function cols(l) { return !wide() ? l.join('') : '<div class="mn-2c"><div>' + l.filter(function (x, i) { return i % 2 === 0; }).join('') + '</div><div>' + l.filter(function (x, i) { return i % 2; }).join('') + '</div></div>'; }
+	function swt(on, h) { return ed ? h : on ? '' : '<span class="mn-off">Off</span>'; }
 	function kind(x) { return { ring: ['call', 'ring'], say: ['wave', 'info'], give: ['wave', 'info'], menu: ['tree', 'menu'], vm: ['vm', 'msg'], 'class': ['people', 'menu'] }[x['do']] || ['undo', 'back']; }
 	function rowW(x, m, n) {
 		if (order) return row(x, m, n); var pu = pz(m + '.' + x.id), d = pu ? 'Paused until ' + tsw(pu) : days(x), off = !+x.on || (x.to2 && x.to2 < ymd()) || (x.from && x.from > ymd()), h = S.hits[m + '.' + x.id], w = line(x), k = x.k === 'key' ? kind(x) : null;
 		return '<div class="mn-r' + (off ? ' off' : '') + '"><button type="button" class="mn-go" data-go="i/' + m + '/' + x.id + '">' + bd(x) + '<span class="mn-t"><b dir="auto">' + E(x.name) + '</b><small dir="auto">' + (w ? '“' + E(w) + '”' : 'Not announced. The number works.') + '</small>' + (d ? '<em>' + d + '</em>' : '') + '</span>' +
-			(k ? '<span class="mn-do ' + k[1] + '"><span>' + sv(k[0]) + '<span dir="auto">' + E(does(x)) + '</span></span>' + (h ? '<small>Pressed ' + many(h, 'time', 'times') + ' in 30 days</small>' : '') + '</span>' : '') + '</button>' + (w ? pl({ m: m, id: x.id }) : '<span class="mn-pl0"></span>') + '<label class="mn-sw"><input type="checkbox" role="switch" data-m="on" data-mn="' + m + '" data-id="' + x.id + '" aria-label="' + E(x.name) + '"' + (+x.on ? ' checked' : '') + '></label></div>';
+			(k ? '<span class="mn-do ' + k[1] + '"><span>' + sv(k[0]) + '<span dir="auto">' + E(does(x)) + '</span></span>' + (h ? '<small>Pressed ' + many(h, 'time', 'times') + ' in 30 days</small>' : '') + '</span>' : '') + '</button>' + (w ? pl({ m: m, id: x.id }) : '<span class="mn-pl0"></span>') + swt(+x.on, '<label class="mn-sw"><input type="checkbox" role="switch" data-m="on" data-mn="' + m + '" data-id="' + x.id + '" aria-label="' + E(x.name) + '"' + (+x.on ? ' checked' : '') + '></label>') + '</div>';
 	}
 	function menuW(m) {
 		var l = S.menus[m], e = l.end || 'vm', b = '<div class="mn-hb"><button type="button" class="mn-b two" data-m="order">' + (order ? 'Done' : 'Change the order') + '</button>' + (order ? '' : '<button type="button" class="mn-b" data-m="add" data-mn="' + m + '">' + sv('plus') + '<span>Add</span></button>') + '</div>';
@@ -110,7 +111,7 @@ window.CBSMenu = function (K) {
 		if (wide()) return menuW(m);
 		return '<div class="mn-h"><h3>' + 'What callers hear' + '</h3><button type="button" class="mn-lk" data-m="order">' + (order ? 'Done' : 'Change the order') + '</button></div><div class="mn-card" data-menu="' + m + '">' + rows(m) + (order ? '' : '<button type="button" class="mn-r mn-go mn-add" data-m="add" data-mn="' + m + '">' + rd('plus') + '<span class="mn-t"><b>Add</b></span></button><button type="button" class="mn-r mn-go" data-m="end" data-mn="' + m + '">' + rd('chat', 'gray') + '<span class="mn-t"><b>If they press nothing</b><small>' + { vm: 'Takes a message', hang: 'The call ends', main: 'Goes to the main menu' }[e] + '</small></span></button>') + '</div>';
 	}
-	function annRows() { return S.ann.map(function (a) { return '<div class="mn-r' + (a.now ? '' : ' off') + '"><button type="button" class="mn-go" data-go="a/' + a.id + '">' + rd('horn', a.now ? '' : 'gray') + '<span class="mn-t"><b dir="auto">' + E(a.name) + '</b><small>' + E(annSt(a)) + '</small></span></button><label class="mn-sw"><input type="checkbox" role="switch" data-m="annon" data-id="' + a.id + '" aria-label="' + E(a.name) + '"' + (+a.on ? ' checked' : '') + '></label></div>'; }).join(''); }
+	function annRows() { return S.ann.map(function (a) { return '<div class="mn-r' + (a.now ? '' : ' off') + '"><button type="button" class="mn-go" data-go="a/' + a.id + '">' + rd('horn', a.now ? '' : 'gray') + '<span class="mn-t"><b dir="auto">' + E(a.name) + '</b><small>' + E(annSt(a)) + '</small></span></button>' + swt(+a.on, '<label class="mn-sw"><input type="checkbox" role="switch" data-m="annon" data-id="' + a.id + '" aria-label="' + E(a.name) + '"' + (+a.on ? ' checked' : '') + '></label>') + '</div>'; }).join(''); }
 	function tab() {
 		if (S === null) { if (!tk) { tk = 1; get(); } return '<p class="sms-none">Loading…</p>'; } if (S === false) return '<p class="sms-none">The menu could not load. <button type="button" class="mn-lk" data-m="again">Try again</button></p>';
 		var s = status(), subs = Object.keys(S.menus).filter(function (k) { return k !== 'main'; });
@@ -122,7 +123,7 @@ window.CBSMenu = function (K) {
 			(wide() ? '<div class="mn-card mn-first"><button type="button" class="mn-r mn-go" data-m="home"' + (/^(home|a\/|i\/main)/.test(at) ? ' aria-current="page"' : '') + '>' + rd('wave') + '<span class="mn-t"><b>What callers hear</b><small>' + many(S.menus.main.items.filter(function (x) { return x.k === 'key' && +x.on; }).length, 'number', 'numbers') + '</small></span></button></div>' : '') +
 			'<h3>Smaller menus</h3><div class="mn-card">' + subs.map(function (k) { return nav('m/' + k, 'tree', E(S.menus[k].name), many(S.menus[k].items.filter(function (x) { return x.k === 'key' && +x.on; }).length, 'number', 'numbers')); }).join('') + '<button type="button" class="mn-r mn-go mn-add" data-m="mnew">' + rd('plus') + '<span class="mn-t"><b>New menu</b><small>Opened from one of your numbers</small></span></button></div>' +
 			'<h3>More</h3><div class="mn-card">' + nav('shabbat', 'candle', 'Shabbat and Yom Tov', 'Welcome, and nothing rings', 'gold') + nav('vm', 'vm', 'Answering machines', 'What callers hear before the tone') + nav('phones', 'call', 'Phones that ring', E(Object.keys(S.phones).map(function (k) { return S.phones[k].name; }).join(', '))) + nav('say', 'say', 'Short sentences', '“One moment please” and others') + nav('snd', 'mic', 'My recordings', many(Object.keys(S.snd).length, 'recording', 'recordings')) + (S.prog.hear ? nav('cut', 'cut', 'A whole new greeting', 'One recording, cut into parts for you') : '') + nav('old', 'undo', 'Earlier versions', S.old.length ? 'Go back to any of the last ' + S.old.length : 'Nothing changed yet') + '</div>' +
-			'<div class="mn-card mn-last"><label class="mn-r"><span class="mn-t"><b>Use this menu</b><small>When this is off, callers get the simple menu from Setup.</small></span><span class="mn-sw"><input type="checkbox" role="switch" data-m="all"' + (+S.on ? ' checked' : '') + '></span></label></div></div>';
+			'<div class="mn-card mn-last"><label class="mn-r"><span class="mn-t"><b>Use this menu</b><small>When this is off, callers get the simple menu from Setup.</small></span>' + (ed ? '<span class="mn-sw"><input type="checkbox" role="switch" data-m="all"' + (+S.on ? ' checked' : '') + '></span>' : '<span class="mn-off' + (+S.on ? ' on' : '') + '">' + (+S.on ? 'On' : 'Off') + '</span>') + '</label></div></div>';
 	}
 
 	/* ---- pages ---- */
@@ -361,5 +362,5 @@ window.CBSMenu = function (K) {
 		d.querySelector('select').onchange = function () { as = this.value; start(); }; var gone = new MutationObserver(function () { if (!d.isConnected) { gone.disconnect(); bye(); } }); gone.observe(K.app, { childList: true }); start();
 	}
 	document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && S) wait(); });
-	return { tab: tab, open: open, close: close, click: click, change: changed, load: function (now) { if (S && (now || Date.now() - (open.t || 0) > 5000)) { open.t = Date.now(); return get(); } }, hush: hush };
+	return { tab: tab, open: open, close: close, click: click, change: changed, edit: function (v) { if (v !== undefined && v !== ed) { ed = v; draw(true); } return ed; }, load: function (now) { if (S && (now || Date.now() - (open.t || 0) > 5000)) { open.t = Date.now(); return get(); } }, hush: hush };
 };

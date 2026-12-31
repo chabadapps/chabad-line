@@ -10,11 +10,15 @@ See it with made-up people: https://www.chabadapps.com/line/
 
 ## What it does
 
-- **Home**: who is waiting for a reply, and whom to call today: birthdays, Jewish birthdays, yahrzeits, thank-yous, first gifts, new people and who gave last year. One person after another, with the reason. Swipe someone right when it is taken care of, or left to snooze them until later.
+- **Home**: who is waiting for a reply, and whom to call today: birthdays, Jewish birthdays, yahrzeits, thank-yous, first gifts, new people and who gave last year. One person after another, with the reason. Swipe someone right when it is taken care of, or left to snooze them until later. In Messages, swipe right for read or unread.
 - **A page for every person** with their details, giving, family and events. Details can be changed there.
 - **A subject after every call**, like "Happy Birthday" or "Check In".
-- **Texts** with pictures, videos, voice messages and reactions, search, pinned people, texts for later and "after Shabbat", and automatic answers to common questions.
+- **Texts** with pictures, videos, voice messages and reactions, search, pinned people, emoji, and automatic answers to common questions.
+- **Schedule send**: touch the plane with the clock next to your message and choose a time. The text goes out at that time, also when your phone is off, and the conversation shows how long is left. You can change it, send it now or cancel it.
+- **Trash**: deleted conversations can be brought back for 30 days. One-time sign-in codes are deleted by themselves after 24 hours.
 - **Calls** from your Chabad number, over the internet or by regular phone. Recording, phone hours and blocking.
+- **A dialer** that finds people by name or number while you type.
+- **Your phone’s text size**, or your own text size, zoom, light or dark, and message color, in Settings.
 - **A phone menu you control from the app**, in the Greetings tab. Turn any number on or off, change one sentence by typing or recording it, open smaller menus, and ring one phone or several at once: whoever takes the call first gets it. Announcements start and stop by themselves, or come back every year before a holiday, candle lighting times fill in by themselves, and you can try it all without calling.
 - **Pause calls**: every call or only one number of the menu, now, on a date or every week. The caller hears it ring as always and then your answering machine, and no phone rings on your side.
 - **Donations by text.** You ask, the person answers with an amount, and the card they saved is charged. Without a saved card, or when someone texts GIVE, they get a link to a secure Stripe page. Callers can also type a card on the keypad. Gifts are saved in CiviCRM.
@@ -68,4 +72,4 @@ The Salesforce connection uses ideas from [Shluchim Connect](https://github.com/
 
 ## License
 
-GPL v2 or later. `line/twilio-voice-2.19.2.min.js` is Twilio's and `sa/PHPMailer` is PHPMailer's (LGPL 2.1), each under its own license. The optional voice program downloads [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) (Apache 2.0 and MIT) when you install it.
+GPL v2 or later. `line/twilio-voice-2.19.2.min.js` is Twilio's and `sa/PHPMailer` is PHPMailer's (LGPL 2.1), each under its own license. The emoji list and its search words come from unicode-emoji-json and emojilib (both MIT). The optional voice program downloads [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) (Apache 2.0 and MIT) when you install it.

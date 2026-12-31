@@ -9,7 +9,7 @@ require_once __DIR__ . '/line-more.php';
 
 function cbm_line() {
 	return array_merge( array( 'hours' => 0, 'from' => '09:00', 'to' => '21:00', 'days' => '0123456', 'urgent' => 1, 'back' => 0, 'who' => 'texted', 'text' => ( cbl( 'org' ) . ': Sorry we missed your call. How can we help?' ), 'civi' => 1, 'block' => 1, 'hidden' => 0,
-		'pause' => 0, 'brief' => 1, 'digest' => 1, 'week' => 1, 'today' => 1, 'todayat' => '10:00', 'notes' => 1, 'remind' => 1, 'later' => 1, 'morning' => '10:00', 'evening' => '20:00', 'auto' => 0, 'rec' => 1, 'recall' => 0, 'rectell' => 0, 'ai' => 1, 'lists' => 1, 'givemonthly' => 0, 'team' => 1, 'class' => 1, 'classrec' => 1, 'classmute' => 1, 'classnext' => '', 'groups' => 1, 'report' => 1, 'reportto' => cbl( 'email' ),
+		'pause' => 0, 'brief' => 1, 'digest' => 1, 'week' => 1, 'today' => 1, 'todayat' => '10:00', 'notes' => 1, 'remind' => 1, 'later' => 1, 'otp' => 1, 'morning' => '10:00', 'evening' => '20:00', 'auto' => 0, 'rec' => 1, 'recall' => 0, 'rectell' => 0, 'ai' => 1, 'lists' => 1, 'givemonthly' => 0, 'team' => 1, 'class' => 1, 'classrec' => 1, 'classmute' => 1, 'classnext' => '', 'groups' => 1, 'report' => 1, 'reportto' => cbl( 'email' ),
 		'answers' => array( array( 'candles, candle lighting, shabbat times, shabbos times', '{times}' ), array( 'address, where are you', cbl( 'where' ) ) ),
 		'suggest' => 1, 'subjects' => 'Happy Birthday, Check In, Thank You',
 		'give' => 0, 'giveask' => 'Hi {first}, would you like to be a partner in our work with a donation?', 'giveto' => 'givewp', 'giveurl' => '', 'givephone' => 0, 'givecon' => '',
@@ -105,7 +105,7 @@ function cbm_line_crm_run() {
 	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $t WHERE crm = 0 AND peer <> 'private' AND created_at > %s ORDER BY id LIMIT 200", gmdate( 'Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS ) ), ARRAY_A );
 	if ( ! $rows || ! cbm_civi() ) return 0; $who = array(); $days = array(); $n = 0; $e = function ( $s ) { return nl2br( esc_html( $s ) ); };
 	foreach ( $rows as $x ) try {
-		if ( in_array( $x['dir'], array( 'rem', 'que', 'cmt', 'asg', 'cls' ), true ) ) continue; $p = $x['peer']; if ( cbm_line_blocked( $p ) ) { $wpdb->update( $t, array( 'crm' => -1 ), array( 'id' => $x['id'] ) ); continue; }
+		if ( in_array( $x['dir'], array( 'rem', 'que', 'cmt', 'asg', 'cls', 'tin', 'tou', 'tgr', 'del' ), true ) ) continue; $p = $x['peer']; if ( cbm_line_blocked( $p ) ) { $wpdb->update( $t, array( 'crm' => -1 ), array( 'id' => $x['id'] ) ); continue; }
 		if ( ! isset( $who[ $p ] ) ) $who[ $p ] = cbm_sms_holders( $p ); if ( 1 !== count( $who[ $p ] ) ) { if ( 'grp' === $x['dir'] ) $wpdb->update( $t, array( 'crm' => -1 ), array( 'id' => $x['id'] ) ); continue; } /* a text to a whole group would fill these 200 places */ $cid = (int) key( $who[ $p ] ); $s = (int) $x['error'];
 		if ( 'nte' === $x['dir'] || 'ain' === $x['dir'] ) { $a = (int) \Civi\Api4\Note::create( false )->setValues( array( 'entity_table' => 'civicrm_contact', 'entity_id' => $cid, 'subject' => 'Chabad Line', 'note' => 'ain' === $x['dir'] ? cbm_an_text( $x['body'] ) : $x['body'] ) )->execute()->first()['id']; $wpdb->update( $t, array( 'crm' => $a ), array( 'id' => $x['id'] ) ); $n++; continue; }
 		$age = time() - strtotime( $x['created_at'] . ' UTC' );
@@ -138,7 +138,7 @@ function cbm_line_state() {
 }
 function cbm_line_r_save( WP_REST_Request $req ) {
 	$k = (string) $req['k']; $v = trim( (string) $req['v'] ); $o = (array) get_option( 'cbm_line', array() ); $bad = new WP_Error( 'cbm', 'This could not be saved.', array( 'status' => 400 ) );
-	if ( in_array( $k, array( 'hours', 'urgent', 'back', 'civi', 'block', 'hidden', 'brief', 'digest', 'week', 'today', 'notes', 'remind', 'later', 'auto', 'minyan', 'rec', 'recall', 'rectell', 'ai', 'lists', 'givemonthly', 'team', 'class', 'classrec', 'classmute', 'groups', 'report', 'give', 'givephone', 'suggest' ), true ) ) $v = '1' === $v ? 1 : 0;
+	if ( in_array( $k, array( 'hours', 'urgent', 'back', 'civi', 'block', 'hidden', 'brief', 'digest', 'week', 'today', 'notes', 'remind', 'later', 'otp', 'auto', 'minyan', 'rec', 'recall', 'rectell', 'ai', 'lists', 'givemonthly', 'team', 'class', 'classrec', 'classmute', 'groups', 'report', 'give', 'givephone', 'suggest' ), true ) ) $v = '1' === $v ? 1 : 0;
 	elseif ( in_array( $k, array( 'from', 'to', 'todayat', 'morning', 'evening' ), true ) ) { if ( ! preg_match( '/^([01]\d|2[0-3]):[0-5]\d$/', $v ) ) return $bad; }
 	elseif ( 'days' === $k ) { if ( ! preg_match( '/^0?1?2?3?4?5?6?$/', $v ) ) return $bad; }
 	elseif ( 'reportto' === $k ) { $v = sanitize_email( $v ); if ( ! is_email( $v ) ) return cbm_line_bad( 'Please check the email address.' ); }

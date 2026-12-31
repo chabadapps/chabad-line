@@ -4,12 +4,13 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 function cbs_host_now() { return (string) parse_url( cbl( 'url' ), PHP_URL_HOST ); }
 function cbs_on_host() { return true; }
+define( 'CBS_VER', preg_replace( '/\.0$/', '', CBL_VER ) ); // on the opening screen and in Settings
 function cbs_url( $rel = '' ) { return cbl( 'url/' ) . $rel; }
 function cbs_icon( $n ) { return plugins_url( "icons/msg-$n.png", __FILE__ ) . '?v=4'; }
 
 function cbs_app( $extra ) {
-	$u = plugin_dir_url( __FILE__ ); $d = plugin_dir_path( __FILE__ );
-	$c = $extra + array( 'crm' => cbm_crm_word(), 'up' => cbm_up_max(), 'mail' => function_exists( 'cbm_app_live' ) && cbm_app_live() ? 'https://' . CBM_APP_HOST : '', 'num' => cbl( 'num' ), 'owner' => cbl( 'owner' ), 'org' => cbl( 'org' ), 'host' => cbl( 'host' ), 'setup' => admin_url( 'setup.php' ), 'root' => cbs_url( 'wp-json/cbmail/v1/' ), 'icon' => cbs_icon( 96 ), 'me' => cbs_icon( 192 ), 'unread' => cbs_unread(), 'vm' => cbs_vm(), 'vmn' => cbm_ph_fresh(), 'book' => cbs_me() ? 1 : count( cbm_sms_book() ), 'line' => cbs_me() ? cbs_staff_state() : cbm_line_state(), 'voice' => plugins_url( 'twilio-voice-2.19.2.min.js', __FILE__ ) );
+	$u = preg_replace( '#^https?://[^/]+#', '', plugin_dir_url( __FILE__ ) ); $d = plugin_dir_path( __FILE__ ); // from the app's own address, so chat.js may read the styles (light or dark by hand)
+	$c = $extra + array( 'ver' => CBS_VER, 'emoji' => $u . 'emoji.js?ver=' . filemtime( $d . 'emoji.js' ), 'crm' => cbm_crm_word(), 'up' => cbm_up_max(), 'mail' => function_exists( 'cbm_app_live' ) && cbm_app_live() ? 'https://' . CBM_APP_HOST : '', 'num' => cbl( 'num' ), 'owner' => cbl( 'owner' ), 'org' => cbl( 'org' ), 'host' => cbl( 'host' ), 'setup' => admin_url( 'setup.php' ), 'root' => cbs_url( 'wp-json/cbmail/v1/' ), 'icon' => cbs_icon( 96 ), 'me' => cbs_icon( 192 ), 'unread' => cbs_unread(), 'vm' => cbs_vm(), 'vmn' => cbm_ph_fresh(), 'book' => cbs_me() ? 1 : count( cbm_sms_book() ), 'line' => cbs_me() ? cbs_staff_state() : cbm_line_state(), 'voice' => plugins_url( 'twilio-voice-2.19.2.min.js', __FILE__ ) );
 	try { $q = new WP_REST_Request( 'GET', '/cbmail/v1/sms' ); $q->set_param( 'boot', 1 ); $c['boot'] = cbs_r_list( $q ); } catch ( Throwable $e ) {} // speed: the first list comes with the page
 	?><!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><?php /* never viewport-fit=cover: the installed app then runs under the phone's own buttons and the bottom bar is cut off */ ?>
@@ -18,28 +19,28 @@ function cbs_app( $extra ) {
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#efeff1" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Chabad Line">
-<link rel="preload" as="script" href="<?php echo esc_url( $u . 'messages.js?ver=' . filemtime( $d . 'messages.js' ) ); ?>"><link rel="stylesheet" href="<?php echo esc_url( $u . 'messages-font.css?ver=1' ); ?>"><link rel="stylesheet" href="<?php echo esc_url( $u . 'messages.css?ver=' . filemtime( $d . 'messages.css' ) ); ?>">
+<link rel="preload" as="script" href="<?php echo esc_url( $u . 'messages.js?ver=' . filemtime( $d . 'messages.js' ) ); ?>"><link rel="stylesheet" href="<?php echo esc_url( $u . 'messages-font.css?ver=1' ); ?>"><link rel="stylesheet" href="<?php echo esc_url( $u . 'messages.css?ver=' . filemtime( $d . 'messages.css' ) ); ?>"><script src="<?php echo esc_url( $u . 'display.js?ver=' . filemtime( $d . 'display.js' ) ); ?>"></script>
 </head><body>
 <?php /* opening screen: goes away when the first list is there */ ?>
 <style>
-#cbs-splash{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;background:#f0f4f9;color:#3c1f2a;font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;transition:opacity .25s}
+#cbs-splash{zoom:var(--unz,1);position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;background:#f0f4f9;color:#3c1f2a;font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;transition:opacity .25s}
 #cbs-splash.out{opacity:0;pointer-events:none}
-#cbs-splash img{width:56px;height:56px;border-radius:13px;box-shadow:0 6px 18px rgba(20,40,80,.18)}
-#cbs-splash b{font-size:21px;font-weight:600;margin-top:14px;letter-spacing:-.2px}
+#cbs-splash img{width:64px;height:64px;border-radius:15px;box-shadow:0 6px 18px rgba(20,40,80,.18)}
+#cbs-splash b{font-size:23px;font-weight:600;margin-top:14px;letter-spacing:-.2px}
 #cbs-splash span{color:#6f6468;margin-top:4px}
-#cbs-splash i{display:block;position:relative;width:150px;height:4px;border-radius:2px;background:#dfe0e6;margin-top:22px;overflow:hidden}
+#cbs-splash i{display:block;position:relative;width:170px;height:4px;border-radius:2px;background:#dfe0e6;margin-top:22px;overflow:hidden}
 #cbs-splash i::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:40%;border-radius:2px;background:#8a1538;animation:cbs-splashk 1.1s ease-in-out infinite}
 @keyframes cbs-splashk{to{left:100%}}
 #cbs-splash small{position:absolute;left:0;right:0;bottom:18px;color:#6f6468;font-size:12px;opacity:.8}
 </style>
-<div id="cbs-splash" role="status"><img src="<?php echo esc_url( cbs_icon( 192 ) ); ?>" alt=""><b>Chabad Line</b><span>Opening your calls and texts…</span><i></i><small><?php echo esc_html( cbl( 'org' ) ); ?></small></div>
+<div id="cbs-splash" role="status"><img src="<?php echo esc_url( cbs_icon( 192 ) ); ?>" alt=""><b>Chabad Line</b><span>Opening your calls and texts…</span><i></i><small><?php echo esc_html( cbl( 'org' ) ); ?><br>Version <?php echo esc_html( CBS_VER ); ?></small></div>
 <script>(function(){var s=document.getElementById('cbs-splash'),t0=Date.now();var iv=setInterval(function(){var a=document.getElementById('cbs-app'),n=a&&a.querySelector('.sms-none');if((a&&a.firstChild&&!(n&&/^Loading/.test(n.textContent)))||Date.now()-t0>10000){clearInterval(iv);s.className='out';setTimeout(function(){s.remove();},300);}},80);})();</script>
 <div id="cbs-app" class="cbs"></div>
 <script>var CBS = <?php echo wp_json_encode( $c, JSON_HEX_TAG ); ?>;
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.cbsInstall = e; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});</script>
 <?php if ( ! cbs_me() ) : ?><script src="<?php echo esc_url( $u . 'menu.js?ver=' . filemtime( $d . 'menu.js' ) ); ?>"></script><script src="<?php echo esc_url( $u . 'home.js?ver=' . filemtime( $d . 'home.js' ) ); ?>"></script>
-<?php endif; ?><script src="<?php echo esc_url( $u . 'messages.js?ver=' . filemtime( $d . 'messages.js' ) ); ?>"></script>
+<?php endif; ?><script src="<?php echo esc_url( $u . 'chat.js?ver=' . filemtime( $d . 'chat.js' ) ); ?>"></script><script src="<?php echo esc_url( $u . 'messages.js?ver=' . filemtime( $d . 'messages.js' ) ); ?>"></script>
 </body></html>
 <?php
 }
@@ -75,7 +76,9 @@ self.addEventListener('push', e => {
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close(); const url = (e.notification.data && e.notification.data.url) || HOME;
-  e.waitUntil(clients.matchAll({ type: 'window' }).then(cs => { const c = cs.find(w => new URL(w.url).pathname === HOME); return c ? c.focus().then(w => w.navigate(url)) : clients.openWindow(url); }));
+  e.waitUntil(clients.matchAll({ type: 'window' }).then(cs => { const c = cs.find(w => new URL(w.url).pathname === HOME); if (!c) return clients.openWindow(url);
+    // The open app goes there by itself; only when it does not answer is the page opened again.
+    return c.focus().catch(() => c).then(w => new Promise(ok => { const m = new MessageChannel(), t = setTimeout(() => ok(0), 1200); m.port1.onmessage = () => { clearTimeout(t); ok(1); }; (w || c).postMessage({ cbsGo: url }, [m.port2]); })).then(y => y || c.navigate(url)); }));
 });
 JS;
 	exit;

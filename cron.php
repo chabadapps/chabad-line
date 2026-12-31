@@ -1,7 +1,7 @@
 <?php
 /**
  * Chabad Line: background jobs (texts for later, reminders, voicemail as text, moving recordings off Twilio, the weekly email).
- * Have the server run this every minute (or every 5):   php /path/to/chabad-line/cron.php
+ * Have the server run this every minute (or every 5; texts for later can then be up to 5 minutes late):   php /path/to/chabad-line/cron.php
  *   php cron.php password you@example.org   a new password
  *   php cron.php status | now               when the jobs last ran; run them all now
  */
@@ -24,7 +24,7 @@ if ( ! $cbm_cli ) {
 
 $cmd = $argv[1] ?? '';
 if ( 'run' === $cmd ) { // one job in its own process, started by the app itself
-	if ( preg_match( "/^(cbm_(?:menu_work|vt_run|an_run|class_[a-z]+|grp_[a-z]+|rec_[a-z]+))\\((?:\\s*'([A-Za-z0-9_-]*)'\\s*)?\\);$/", (string) ( $argv[2] ?? '' ), $m ) && function_exists( $m[1] ) ) isset( $m[2] ) ? $m[1]( $m[2] ) : $m[1]();
+	if ( preg_match( "/^(cbm_(?:menu_work|vt_run|an_run|class_[a-z]+|grp_[a-z]+|rec_[a-z]+|line_watch))\\((?:\\s*'?([A-Za-z0-9_-]*)'?\\s*)?\\);$/", (string) ( $argv[2] ?? '' ), $m ) && function_exists( $m[1] ) ) isset( $m[2] ) && '' !== $m[2] ? $m[1]( $m[2] ) : $m[1]();
 	exit;
 }
 if ( 'password' === $cmd ) {
@@ -49,5 +49,5 @@ if ( 'now' === $cmd ) { // every waiting job, right now (to test, or after a lon
 	foreach ( $c as $t => $hooks ) foreach ( $hooks as $h => $L ) foreach ( $L as $k => $e ) $moved[ time() - 1 ][ $h ][ $k ] = $e;
 	cbm_sa_cron_save( $moved );
 }
-$n = cbm_sa_cron_run( 55 );
+$n = cbm_sa_cron_run( 55 ); $left = 58 - ( time() - (int) $_SERVER['REQUEST_TIME'] ); if ( $left > 2 && 'now' !== $cmd && function_exists( 'cbm_line_watch' ) ) cbm_line_watch( $left ); // texts for later and reminders at the exact second
 if ( in_array( '-v', $argv, true ) ) echo "Ran $n job(s).\n";

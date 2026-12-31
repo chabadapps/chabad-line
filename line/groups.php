@@ -12,7 +12,7 @@ function cbm_grp_all() { return (array) get_option( 'cbm_grp', array() ); }
 function cbm_grp_people( $id ) { return (array) get_option( "cbm_grp_$id", array() ); }
 /** Last word was STOP, or "no SMS" is checked in CiviCRM: {number: true}. */
 function cbm_grp_stops() {
-	global $wpdb; $o = array(); foreach ( $wpdb->get_results( 'SELECT peer, UPPER(TRIM(body)) w FROM ' . cbm_sms_table() . " WHERE dir = 'in' AND UPPER(TRIM(body)) IN ('STOP','STOPALL','UNSUBSCRIBE','CANCEL','END','QUIT','START','UNSTOP','YES') ORDER BY created_at, id", ARRAY_A ) as $x ) if ( in_array( $x['w'], array( 'START', 'UNSTOP', 'YES' ), true ) ) unset( $o[ $x['peer'] ] ); else $o[ $x['peer'] ] = true;
+	global $wpdb; $o = array(); foreach ( $wpdb->get_results( 'SELECT peer, UPPER(TRIM(body)) w FROM ' . cbm_sms_table() . " WHERE dir IN ('in','tin','del') AND UPPER(TRIM(body)) IN ('STOP','STOPALL','UNSUBSCRIBE','CANCEL','END','QUIT','START','UNSTOP','YES') ORDER BY created_at, id", ARRAY_A ) as $x ) if ( in_array( $x['w'], array( 'START', 'UNSTOP', 'YES' ), true ) ) unset( $o[ $x['peer'] ] ); else $o[ $x['peer'] ] = true;
 	if ( cbm_civi() ) foreach ( \Civi\Api4\Phone::get( false )->addSelect( 'phone' )->addWhere( 'contact_id.do_not_sms', '=', true )->addWhere( 'contact_id.is_deleted', '=', false )->setLimit( 0 )->execute() as $x ) if ( $p = cbm_sms_e164( (string) $x['phone'] ) ) $o[ $p ] = true; return $o;
 }
 /** "Rabbi Levi Cohen" = Rabbi Levi, "Mrs. Chana Cohen" = Chana, "Avi Test / Chana Test" = Avi. */

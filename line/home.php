@@ -76,6 +76,12 @@ function cbm_home_lists() {
 function cbm_subj_none() { global $wpdb; return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . cbm_sms_table() . " WHERE dir IN ('cal','cin') AND status = 'done' AND subj = '' AND peer <> 'private' AND created_at > %s", gmdate( 'Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS ) ) ); }
 /** Not now: {number: [until, since]}. A new text or call from them ends it early. */
 function cbm_home_snz() { return array_filter( cbm_grp_opt( 'cbm_home_snz' ), function ( $x ) { return is_array( $x ) && $x[0] > time(); } ); }
+/** A conversation snoozed in Messages comes back as unread, so it is noticed. */
+add_action( 'cbm_sched_tick', function () {
+	$l = cbm_grp_opt( 'cbm_sms_snz' ); $due = array_filter( $l, function ( $u ) { return $u <= time(); } ); if ( ! $due ) return; global $wpdb; $t = cbm_sms_table();
+	cbm_class_do( 'cbm_sms_snz', function ( $l ) use ( $due ) { return array_diff_key( $l, $due ); } );
+	foreach ( array_keys( $due ) as $p ) { $p = (string) $p; $id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT MAX(id) FROM $t WHERE peer = %s AND dir = 'in'", $p ) ); if ( $id ) $wpdb->update( $t, array( 'is_read' => 0 ), array( 'id' => $id ) ); }
+}, 44 );
 function cbm_home_state() {
 	list( $t, $c ) = cbm_home_wait(); list( $l, $e ) = cbm_home_lists(); $z = cbm_home_snz(); $s = array();
 	$no = function ( $x ) use ( $z, &$s ) { $q = $z[ $x['peer'] ] ?? null; if ( ! $q || strtotime( $x['at'] ) > $q[1] ) return true; $s[ $x['peer'] ] = $x + array( 'until' => gmdate( 'Y-m-d\TH:i:s\Z', $q[0] ) ); return false; };
@@ -87,7 +93,8 @@ function cbm_home_r( WP_REST_Request $q ) {
 	if ( 'seen' === $do ) { $p = '' === (string) $q['peer'] ? '' : cbm_sms_e164( $q['peer'] ); if ( false === $p || null === $p ) return cbm_line_bad( 'This number was not found.' ); cbm_calls_see( (string) $p ); return array( 'vmn' => cbm_ph_fresh() ); }
 	if ( 'snooze' === $do ) {
 		$p = cbm_sms_e164( $q['peer'] ); $u = (int) $q['until']; if ( ! $p || ( $u && ( $u <= time() || $u > time() + 60 * DAY_IN_SECONDS ) ) ) return cbm_line_bad( 'This could not be saved.' );
-		cbm_class_do( 'cbm_home_snz', function ( $l ) use ( $p, $u ) { $l = array_filter( $l, function ( $x ) { return is_array( $x ) && $x[0] > time(); } ); if ( $u ) $l[ $p ] = array( $u, time() ); else unset( $l[ $p ] ); return $l; } ); return array( 'ok' => 1 );
+		cbm_class_do( 'cbm_home_snz', function ( $l ) use ( $p, $u ) { $l = array_filter( $l, function ( $x ) { return is_array( $x ) && $x[0] > time(); } ); if ( $u ) $l[ $p ] = array( $u, time() ); else unset( $l[ $p ] ); return $l; } );
+		cbm_class_do( 'cbm_sms_snz', function ( $l ) use ( $p, $u, $q ) { if ( $u && '1' === (string) $q['msg'] ) $l[ $p ] = $u; else unset( $l[ $p ] ); return $l; } ); return array( 'ok' => 1 );
 	}
 	if ( 'mine' === $do ) { $p = cbm_sms_e164( $q['peer'] ); if ( ! $p ) return cbm_line_bad( 'This number cannot be added.' ); $on = '1' === (string) $q['on']; $full = false; cbm_class_do( 'cbm_home_mine', function ( $l ) use ( $p, $on, &$full ) { if ( ! $on ) unset( $l[ $p ] ); elseif ( count( $l ) >= 300 ) $full = true; else $l[ $p ] = time(); return $l; } ); if ( $full ) return cbm_line_bad( 'Your call list is full (300 people).' ); if ( $on ) cbm_class_do( 'cbm_home_done', function ( $l ) use ( $p ) { unset( $l[ "mine|$p|" ] ); return $l; } ); return array( 'mine' => $on ); }
 	$k = (string) $q['key']; if ( ! preg_match( '/^(bday|hbday|yahr|thanks|first|new|mine|lapsed)\|\+?\d{8,15}\|(\d{4}-\d\d-\d\d)?$/', $k ) || ! in_array( $do, array( 'done', 'skip', 'undo' ), true ) ) return cbm_line_bad( 'This could not be saved.' );

@@ -163,7 +163,7 @@ function cbm_give_in( $peer, $body ) {
 	if ( $c > 99999900 ) return false; if ( cb_ivr_quiet() ) { if ( $c && $x ) cbm_give_claim( $x['id'], $x['st'], 'rest', array( 'cents' => $c ) ); return true; } // Shabbat: nothing is charged; a question goes out afterward
 	$k = 'cbm_give_n_' . md5( $peer ); $m = (int) get_transient( $k ); if ( $m >= 8 ) return true; set_transient( $k, $m + 1, DAY_IN_SECONDS );
 	if ( $c && $x ) {
-		$since = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . cbm_sms_table() . " WHERE peer = %s AND dir IN ('out','grp') AND created_at > %s", $peer, gmdate( 'Y-m-d H:i:s', strtotime( $x['at'] . ' UTC' ) + 20 ) ) ); // we wrote something else since: the number may be an answer to that
+		$since = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . cbm_sms_table() . " WHERE peer = %s AND dir IN ('out','grp','tou','tgr','del') AND created_at > %s", $peer, gmdate( 'Y-m-d H:i:s', strtotime( $x['at'] . ' UTC' ) + 20 ) ) ); // we wrote something else since: the number may be an answer to that
 		if ( 'ask' === $x['st'] && $c <= CBM_GIVE_MAX && ! $since ) { if ( cbm_give_claim( $x['id'], 'ask', 'going', array( 'cents' => $c, 'at' => current_time( 'mysql', true ) ) ) ) cbm_give_charge( cbm_give_row( $x['id'] ) ); return true; }
 		if ( cbm_give_claim( $x['id'], $x['st'], 'sure', array( 'cents' => $c, 'at' => current_time( 'mysql', true ) ) ) ) cbm_give_say( $peer, 'Reply OK to give ' . cbm_give_money( $c ) . ' with your ' . cbm_give_card( $x ) . '.' ); return true;
 	}
