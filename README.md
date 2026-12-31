@@ -23,6 +23,7 @@ See it with made-up people: https://www.chabadapps.com/line/
 - **A class line**: people call and press # for a live or a recorded class.
 - **Suggested replies** from Claude, with your own key, and a view-only connection for an AI assistant. Both are off until you turn them on.
 - **One text to everyone coming to an event**, with their first names.
+- **Whoever gives goes on your call list**, with the amount and the day, and stays there until you call.
 - **Group texts**, **call lists** and a **minyan call**.
 - **Helpers** with their own sign-in.
 - One **summary after Shabbat** and a **weekly email with stats**.
