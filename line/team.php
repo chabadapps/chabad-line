@@ -142,7 +142,7 @@ function cbs_login( $user, $pw ) {
 	$ik = 'cbm_fail_' . md5( cbm_ip() ); $in = (int) get_transient( $ik ); if ( $in >= CBM_IP_TRIES ) return 'wait'; $dk = "cbs_fail_$id"; $dn = (int) get_transient( $dk ); if ( $dn >= 20 ) return 'locked';
 	$s = cbs_staff(); if ( '' === $pw || ! wp_check_password( $pw, $s[ $id ]['hash'] ) ) { set_transient( $ik, $in + 1, 15 * MINUTE_IN_SECONDS ); set_transient( $dk, $dn + 1, DAY_IN_SECONDS ); return $in + 1 >= CBM_IP_TRIES ? 'wait' : 'bad'; }
 	delete_transient( $ik ); $tok = wp_generate_password( 40, false, false ); $l = array_filter( (array) get_option( 'cbs_sessions', array() ), function ( $x ) { return $x['exp'] > time(); } ); $exp = time() + CBM_SESSION_DAYS * DAY_IN_SECONDS;
-	$l[ hash( 'sha256', $tok ) ] = array( 'staff' => $id, 'exp' => $exp, 'ps' => cbs_ps( $s[ $id ] ) ); update_option( 'cbs_sessions', $l, false ); $s[ $id ]['last'] = time(); update_option( 'cbs_staff', $s, false ); cbs_set( $tok, $exp ); return 'ok';
+	$l[ hash( 'sha256', $tok ) ] = array( 'staff' => $id, 'exp' => $exp, 'ps' => cbs_ps( $s[ $id ] ) ); update_option( 'cbs_sessions', $l, false ); $s[ $id ]['last'] = time(); update_option( 'cbs_staff', $s, false ); cbs_set( $tok, $exp ); do_action( 'cbs_signed_in', $s[ $id ]['name'] . ' (helper)', 'Chabad Line' ); return 'ok';
 }
 function cbs_logout() { $m = cbs_me(); if ( ! $m ) return; $l = (array) get_option( 'cbs_sessions', array() ); unset( $l[ $m['h'] ] ); update_option( 'cbs_sessions', $l, false ); cbs_set( '', 1 ); }
 /** What a helper's app gets to know: no settings, no blocked list, no reminders. */

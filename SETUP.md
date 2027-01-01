@@ -62,6 +62,10 @@ Salesforce allows a number of requests a day. If it is used up, the app rests fo
 - **More help from Claude**, each with its own switch: *Improve my words* and *Translate* (under + in a conversation) send only that text. *Sum up before a call* (on Details) sends the last 60 texts and voicemails with that person and their first name. Your notes go along only when *Also read my notes* is on. A conversation you made private is never sent.
 - **Connect an AI assistant** is off too. Turn it on in Settings, *AI features*, and add the address it shows in Claude or ChatGPT as a connector. The address is not a secret: the assistant sends you to your own line, where you sign in, choose what it may see (people, conversations, and private notes, which start off) and when its access ends. Only the owner can do this, not a team member. Each assistant has its own access, which *Disconnect* ends right away, and *What was opened* lists everything it looked at in the last 90 days. It can't send, call or change anything. Your line needs https for this. An older private address no longer works: connect once more.
 
+## When someone signs in
+
+Every new sign-in, yours or a helper's, sends an email to the address in Setup (*Email*), with the device, the time and the internet address, and a notification to your own phone. If it was not you, change the password. A device that signs out stops getting notifications.
+
 ## Follow-ups, questions by text and the website form
 
 - **Follow-ups** are on from the start: Settings, *Community tools*. You get a notification when it is time, never on Shabbat or Yom Tov.

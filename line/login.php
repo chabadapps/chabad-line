@@ -81,7 +81,7 @@ function cbl_names() {
 /* ---------- sessions that came from the other app ---------- */
 function cbl_ses_all() { $l = get_option( 'cbl_ses', array() ); return is_array( $l ) ? $l : array(); }
 function cbl_ses_new( $in ) { // $in = {id, how}
-	wp_set_auth_cookie( $in[0], true ); if ( ! $in[1] ) return; $l = array_filter( cbl_ses_all(), function ( $x ) { return $x['exp'] > time(); } );
+	wp_set_auth_cookie( $in[0], true ); $u = get_userdata( $in[0] ); do_action( 'cbs_signed_in', $u ? $u->user_login : 'The owner', 'Chabad Line' ); if ( ! $in[1] ) return; $l = array_filter( cbl_ses_all(), function ( $x ) { return $x['exp'] > time(); } );
 	$l[ hash( 'sha256', cbm_sa_cookie_token() ) ] = $in[1] + array( 'exp' => time() + CBM_SESSION_DAYS * DAY_IN_SECONDS, 'ok' => time() ); update_option( 'cbl_ses', $l, false );
 }
 /** May this person still be signed in? */
@@ -122,7 +122,7 @@ function cbl_first_person() {
 function cbs_page() {
 	$to = function ( $q = '' ) { $n = (string) wp_unslash( $_REQUEST['next'] ?? '' ); wp_safe_redirect( ! $q && preg_match( '#^/admin/[a-z.-]*$#', $n ) ? home_url( $n ) : cbs_url( $q ), 303 ); exit; };
 	if ( ! get_users() ) cbl_first_person();
-	if ( isset( $_GET['signout'] ) ) { if ( cbs_me() ) cbs_logout(); else wp_clear_auth_cookie(); $to( '?out=1' ); }
+	if ( isset( $_GET['signout'] ) ) { do_action( 'cbs_signing_out' ); if ( cbs_me() ) cbs_logout(); else wp_clear_auth_cookie(); $to( '?out=1' ); }
 	$err = ''; $user = sanitize_text_field( wp_unslash( $_POST['cbm_user'] ?? '' ) );
 	if ( 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
 		$u = (string) wp_unslash( $_POST['cbm_user'] ?? '' ); $p = (string) wp_unslash( $_POST['cbm_pw'] ?? '' ); $r = cbs_login( $u, $p ); if ( 'ok' === $r ) { wp_clear_auth_cookie(); $to(); }

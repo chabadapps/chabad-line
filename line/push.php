@@ -193,7 +193,7 @@ function cbm_push_r_sub( WP_REST_Request $req ) {
 	$subs = cbm_push_subs();
 	foreach ( $subs as $k => $s ) if ( $s['endpoint'] === $ep ) unset( $subs[ $k ] ); // same device again
 	$id = substr( md5( $ep ), 0, 16 );
-	$subs[ $id ] = array( 'endpoint' => $ep, 'secret' => wp_generate_password( 32, false ), 'prefs' => cbm_push_prefs_in( $req ), 'ua' => substr( sanitize_text_field( $_SERVER['HTTP_USER_AGENT'] ?? '' ), 0, 160 ), 'created' => time(), 'last_ok' => 0, 'app' => 'messages' === $req['app'] ? 'messages' : 'mail', 'staff' => cbs_who() );
+	$subs[ $id ] = array( 'endpoint' => $ep, 'secret' => wp_generate_password( 32, false ), 'prefs' => cbm_push_prefs_in( $req ), 'ua' => substr( sanitize_text_field( $_SERVER['HTTP_USER_AGENT'] ?? '' ), 0, 160 ), 'created' => time(), 'last_ok' => 0, 'app' => 'messages' === $req['app'] ? 'messages' : 'mail', 'staff' => cbs_who(), 'ses' => cbs_in_mark() );
 	cbm_push_keys_in( $subs[ $id ], $sub );
 	cbm_push_save( $subs );
 	return array( 'id' => $id, 'secret' => $subs[ $id ]['secret'] );
@@ -205,8 +205,8 @@ function cbm_push_r_refresh( WP_REST_Request $req ) {
 	$subs = cbm_push_subs(); $id = '';
 	foreach ( $subs as $k => $s ) if ( $ep && $s['endpoint'] === $ep ) { $id = $k; break; }
 	if ( ! $id ) return array( 'on' => false );
-	$keys = cbm_push_keys_in( $subs[ $id ], $sub ); $was = (string) ( $subs[ $id ]['staff'] ?? '' ); $subs[ $id ]['staff'] = cbs_who(); // someone else may have signed in on this device
-	if ( $keys || $was !== cbs_who() ) cbm_push_save( $subs );
+	$keys = cbm_push_keys_in( $subs[ $id ], $sub ); $was = (string) ( $subs[ $id ]['staff'] ?? '' ); $ses = (string) ( $subs[ $id ]['ses'] ?? '' ); $subs[ $id ]['staff'] = cbs_who(); $subs[ $id ]['ses'] = cbs_in_mark(); // someone else may have signed in on this device
+	if ( $keys || $was !== cbs_who() || $ses !== cbs_in_mark() ) cbm_push_save( $subs );
 	return array( 'on' => true, 'id' => $id, 'secret' => $subs[ $id ]['secret'] );
 }
 function cbm_push_r_prefs( WP_REST_Request $req ) {
