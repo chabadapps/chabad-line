@@ -2,6 +2,8 @@
 
 You can do this yourself, or give this page to Claude Code on your server and say "Install Chabad Line".
 
+> **Claude:** before you install, update or change anything, back up the files and the database, and check that the backup is there. Say in one line what you are about to do before each step that changes the live site. Report what passed and what didn't at the end.
+
 1. **Its own address.** In your hosting panel add a subdomain, like `line.yoursite.org`, with https. Unzip `chabad-line.zip` and put what is inside the `chabad-line` folder in the folder of that address. On nginx, use `nginx.conf.example`. On a free Oracle server, [open it to visitors first](#on-a-free-oracle-server).
 2. **A database.** Make an empty MySQL or MariaDB database and a user for it.
 3. **Open the address.** Fill in the form. It makes `config.php` and signs you in.
@@ -158,7 +160,7 @@ Phone companies only deliver texts from a registered number. Register it in the 
 - Made `config.php` by hand? Open the address: it asks for the key in that file and then who signs in first.
 - **New in 4.0:** follow-ups, questions by text, answers to group texts that are counted, private conversations, System status, more help from Claude, and a sign-in for AI assistants. The menu at the top is short: the tools are under *Community tools*, and reports and the team under *Management*.
 - **New in 3.0:** the bottom bar is Home, Phone, Messages, Contacts and Call Flow. Calls and voicemail are together under Phone, the keypad opens from the round button there, and the Menu tab is now called Call Flow.
-- To update: replace everything except `config.php` and `data/`. Your settings, messages and menu stay. Coming from 1.1, your phone menu from Setup moves into the Call Flow tab. If you gave Setup a recording of your own, it keeps playing until you switch on the menu at the bottom of the Call Flow tab. To cut recordings into parts, run `bash programs/setup.sh` once more.
+- To update: back up the files and the database first, and check that the backup is there. Then replace everything except `config.php` and `data/`. Your settings, messages and menu stay. Coming from 1.1, your phone menu from Setup moves into the Call Flow tab. If you gave Setup a recording of your own, it keeps playing until you switch on the menu at the bottom of the Call Flow tab. To cut recordings into parts, run `bash programs/setup.sh` once more.
 
 ## Easy addresses, and Cloudflare
 
