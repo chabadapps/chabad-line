@@ -66,6 +66,8 @@ Salesforce allows a number of requests a day. If it is used up, the app rests fo
 
 Every new sign-in, yours or a helper's, sends an email to the address in Setup (*Email*), with the device, the time and the internet address, and a notification to your own phone. If it was not you, change the password. A device that signs out stops getting notifications.
 
+Settings, *Signed-in devices*, lists every phone and computer that opened the app, and can sign one out. It also stops that device's notifications.
+
 ## Follow-ups, questions by text and the website form
 
 - **Follow-ups** are on from the start: Settings, *Community tools*. You get a notification when it is time, never on Shabbat or Yom Tov.
@@ -89,12 +91,24 @@ A saved card is charged only when that person answers your text with an amount, 
 ## Voicemail as text, call notes and the menu’s voice
 
     bash programs/setup.sh            # voicemail as text
+    bash programs/setup.sh live       # also the words while the caller is still speaking
     bash programs/setup.sh notes      # call notes too
     bash programs/setup.sh voice      # a natural voice for the phone menu
 
 Without the voice, Twilio’s voice says what you type in the Call Flow tab. With voicemail as text installed, one recording of a whole greeting can also be cut into its parts for you.
 
 It needs Python 3.10 or newer with `venv` (on Ubuntu and Debian: `sudo apt install python3-venv`). Run it as the user the website runs as. If you set `CBL_DATA` in `config.php`, add that folder at the end.
+
+### The words while they are still speaking
+
+`bash programs/setup.sh live` adds a small program that runs all the time. Twilio sends it the sound of a voicemail while it is being left, and the words show on the call page a few seconds later. The sound is not saved and goes to no other company. After `setup.sh`, two steps need root, and the script prints them with the right folders filled in:
+
+1. Copy `chabad-line-live.service` to `/etc/systemd/system/` and start it. It uses at most 2 processor cores and 1.5 GB of memory, and lets go of the memory when no one is calling.
+2. Put the `/cb-live/ws/` block of `nginx.conf.example` in the nginx settings of this address. On Apache, turn on `proxy_wstunnel` and add `ProxyPass "/cb-live/ws/" "ws://127.0.0.1:18790/cb-live/ws/"`. Cloudflare passes it on without changes.
+
+Then look at Settings, *System status*: *Voicemail while they speak* should say that the program answers. Turn it on or off in Settings, *Notifications and reminders*. If the program stops, callers notice nothing: the voicemail is recorded as always and its text comes afterwards. Twilio charges for this (Media Streams, by the minute; see the current price at twilio.com/en-us/voice/pricing). In a place where everyone has to agree to a recording, say in your voicemail greeting that messages are recorded and written out.
+
+> **Claude:** after installing, leave a test voicemail from another phone with the call page open. This part was tested with made-up calls, so check it with a real one. If no words come, look at `journalctl -u chabad-line-live` and at whether nginx answers 403 for `/cb-live/ws/x` (that is right) or 404 (the block is missing).
 
 ## A spare greeting, for when your website is down
 

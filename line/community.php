@@ -123,16 +123,17 @@ function cbm_near( $peer ) {
 function cbm_happen( $k, $ref, $what ) { if ( '1' !== get_option( 'cbm_fu_db' ) ) return; global $wpdb; $wpdb->insert( cbm_happen_t(), array( 'at' => gmdate( 'Y-m-d H:i:s' ), 'k' => $k, 'ref' => (string) $ref, 'who' => function_exists( 'cbs_who' ) ? cbs_who() : '', 'what' => mb_substr( (string) $what, 0, 250 ) ) ); }
 add_filter( 'cb_ivr_answer', function ( $x, $step, $q, $p ) {
 	try {
-		$sid = (string) ( $p['CallSid'] ?? '' ); if ( ! preg_match( '/^CA[0-9a-f]{32}$/', $sid ) || isset( $GLOBALS['cbm_menu_try'] ) ) return $x; $s = '';
+		$sid = (string) ( $p['CallSid'] ?? '' ); if ( ! preg_match( '/^CA[0-9a-f]{32}$/', $sid ) || isset( $GLOBALS['cbm_menu_try'] ) ) return $x; $s = ''; $gone = cbm_hear_gone( $step, $q, $p ); $st = $gone || ( 'key' === $step && empty( $q['one'] ) ) ? cbm_hear_stop( $sid ) : null;
+		if ( $gone ) $s = 'after' === $step ? 'Hung up while it was ringing' : 'Hung up' . ( $st ? ( '' !== $st[1] ? ' while hearing “' . $st[1] . '”' : ' after hearing all the choices' ) : '' ); else
 		if ( 'start' === $step && empty( $q['again'] ) ) { $c = cbm_menu_now(); $s = cbm_line_blocked( cbm_sms_e164( $p['From'] ?? '' ) ) ? 'The number is blocked' : ( $c['quiet'] ? 'Called on ' . ( 'shabbat' === $c['quiet'] ? 'Shabbat' : 'Yom Tov' ) . ': nothing rings' : ( 'closed' === $c['shut'] ? 'Called outside phone hours' : ( 'paused' === $c['shut'] ? 'Called while calls were paused' : 'Called and heard the greeting' ) ) ); }
-		elseif ( 'key' === $step ) { $k = substr( preg_replace( '/[^0-9*#]/', '', (string) ( $p['Digits'] ?? '' ) ), 0, 3 ); if ( ! empty( $q['one'] ) ) $s = 'Pressed ' . cbm_menu_keyname( $k ) . ' after ' . cbm_menu_name( $q['one'] ); else { $i = cbm_menu_key( cbm_menu(), (string) ( $q['m'] ?? 'main' ), $k, cbm_line_now()->format( 'Y-m-d' ) ); $s = 'Pressed ' . cbm_menu_keyname( $k ) . ': ' . ( $i ? $i['name'] : 'not in the menu' ); } }
+		elseif ( 'key' === $step ) { $k = substr( preg_replace( '/[^0-9*#]/', '', (string) ( $p['Digits'] ?? '' ) ), 0, 3 ); if ( ! empty( $q['one'] ) ) $s = 'Pressed ' . cbm_menu_keyname( $k ) . ' after ' . cbm_menu_name( $q['one'] ); else { $i = cbm_menu_key( cbm_menu(), (string) ( $q['m'] ?? 'main' ), $k, cbm_line_now()->format( 'Y-m-d' ) ); $s = 'Pressed ' . cbm_menu_keyname( $k ) . ': ' . ( $i ? $i['name'] : 'not in the menu' ) . ( $st && '' !== $st[1] && $st[1] !== ( $i['name'] ?? '' ) ? ', while hearing “' . $st[1] . '”' : '' ); } }
 		elseif ( 'after' === $step ) $s = array( 'completed' => 'The call ended', 'no-answer' => 'Nobody picked up', 'busy' => 'The phone was busy', 'failed' => 'The phone could not be reached', 'canceled' => 'The caller hung up' )[ $p['DialCallStatus'] ?? '' ] ?? '';
 		elseif ( 'message' === $step ) $s = ( array( 'quiet' => 'Shabbat or Yom Tov: ', 'closed' => 'Outside phone hours: ', 'paused' => 'Calls are paused: ', 'missed' => 'Nobody answered: ' )[ $q['why'] ?? '' ] ?? '' ) . 'the voicemail greeting played'; elseif ( 'bye' === $step ) $s = 'Left a message';
 		if ( '' !== $s ) cbm_happen( 'call', $sid, ucfirst( $s ) );
 	} catch ( Throwable $e ) {}
 	return $x;
 }, 24, 4 );
-add_filter( 'cb_ivr_answer', function ( $x, $step, $q, $p ) { if ( 'accept' === $step && '1' === ( $p['Digits'] ?? '' ) && preg_match( '/^CA[0-9a-f]{32}$/', (string) ( $p['ParentCallSid'] ?? '' ) ) ) cbm_happen( 'call', $p['ParentCallSid'], 'Picked up' . ( ! empty( $p['To'] ) ? ' by ' . cbm_happen_phone( (string) $p['To'] ) : '' ) ); return $x; }, 24, 4 );
+add_filter( 'cb_ivr_answer', function ( $x, $step, $q, $p ) { if ( 'accept' === $step && '1' === ( $p['Digits'] ?? '' ) && preg_match( '/^CA[0-9a-f]{32}$/', (string) ( $p['ParentCallSid'] ?? '' ) ) ) cbm_happen( 'call', $p['ParentCallSid'], 'Picked up' . ( ! empty( $p['To'] ) ? ' by ' . cbm_happen_phone( (string) $p['To'] ) : ( ! empty( $p['app'] ) ? ' in the app' : '' ) ) ); return $x; }, 24, 4 );
 function cbm_happen_phone( $n ) { $M = cbm_menu(); foreach ( array_merge( array( 'me' ), array_keys( $M['phones'] ) ) as $id ) if ( cbm_call_tail( cbm_menu_phone( $M, (string) $id ) ) === cbm_call_tail( $n ) ) return 'me' === $id ? cbl( 'owner' ) : $M['phones'][ $id ]['name']; return cbm_sms_pretty( cbm_sms_e164( $n ) ); }
 /** Every change to Settings and to the Call Flow, in words. */
 add_filter( 'rest_request_after_callbacks', function ( $res, $h, $q ) {
@@ -143,13 +144,200 @@ add_filter( 'rest_request_after_callbacks', function ( $res, $h, $q ) {
 		elseif ( '/cbmail/v1/sms/menu' === $r ) { $d = (string) $q['do']; $n = array( 'item' => 'Call Flow: changed a menu option', 'set' => 'Call Flow: changed a menu option', 'add' => 'Call Flow: added a menu option', 'del' => 'Call Flow: removed a menu option', 'move' => 'Call Flow: changed the order', 'order' => 'Call Flow: changed the order', 'back' => 'Call Flow: went back to an earlier version', 'on' => 'Call Flow: turned on or off' )[ $d ] ?? ( in_array( $d, array( 'try', 'voice', 'hear', 'snd', 'cut' ), true ) ? '' : 'Call Flow: changed something' ); if ( $n ) cbm_happen( 'set', '', $n ); }
 	} catch ( Throwable $e ) {} return $res;
 }, 10, 3 );
-function cbm_happen_names() { return array( 'hours' => 'phone hours', 'from' => 'phone hours', 'to' => 'phone hours', 'days' => 'phone hours, the days', 'urgent' => 'urgent calls always ring', 'back' => 'text back after a missed call', 'text' => 'text back after a missed call', 'who' => 'text back after a missed call', 'civi' => 'save in contacts system', 'block' => 'block numbers', 'hidden' => 'block private numbers', 'brief' => 'more about who is calling', 'digest' => 'summary after Shabbat', 'week' => 'birthdays and yahrzeits', 'today' => 'morning reminder', 'notes' => 'notes', 'remind' => 'reminders', 'later' => 'texts for later', 'otp' => 'delete one-time codes', 'auto' => 'automatic answers', 'answers' => 'automatic answers', 'replies' => 'saved replies', 'minyan' => 'minyan request', 'rec' => 'call recording', 'recall' => 'record every call', 'rectell' => 'tell callers about recording', 'ai' => 'call notes', 'lists' => 'call lists', 'team' => 'team', 'class' => 'class line', 'groups' => 'group texts', 'report' => 'weekly email', 'reportto' => 'weekly email, the address', 'give' => 'donations', 'givephone' => 'credit card by phone', 'suggest' => 'suggested replies', 'aipolish' => 'improve my words', 'aitr' => 'translate', 'aibrief' => 'sum up a person', 'ainotes' => 'notes for Claude', 'aimodel' => 'which Claude', 'follow' => 'follow-ups', 'goal' => 'goal', 'address' => 'address', 'asks' => 'questions by text', 'tmenu' => 'the word MENU', 'callme' => 'the words CALL ME', 'webform' => 'form for your website' ); }
+function cbm_happen_names() { return array( 'hours' => 'phone hours', 'from' => 'phone hours', 'to' => 'phone hours', 'days' => 'phone hours, the days', 'urgent' => 'urgent calls always ring', 'back' => 'text back after a missed call', 'text' => 'text back after a missed call', 'who' => 'text back after a missed call', 'civi' => 'save in contacts system', 'block' => 'block numbers', 'hidden' => 'block private numbers', 'callstart' => 'notification when a call begins', 'callend' => 'page after a call', 'livevm' => 'voicemails as they are left', 'brief' => 'more about who is calling', 'digest' => 'summary after Shabbat', 'week' => 'birthdays and yahrzeits', 'today' => 'morning reminder', 'notes' => 'notes', 'remind' => 'reminders', 'later' => 'texts for later', 'otp' => 'delete one-time codes', 'auto' => 'automatic answers', 'answers' => 'automatic answers', 'replies' => 'saved replies', 'minyan' => 'minyan request', 'rec' => 'call recording', 'recall' => 'record every call', 'rectell' => 'tell callers about recording', 'ai' => 'call notes', 'lists' => 'call lists', 'team' => 'team', 'class' => 'class line', 'groups' => 'group texts', 'report' => 'weekly email', 'reportto' => 'weekly email, the address', 'give' => 'donations', 'givephone' => 'credit card by phone', 'suggest' => 'suggested replies', 'aipolish' => 'improve my words', 'aitr' => 'translate', 'aibrief' => 'sum up a person', 'ainotes' => 'notes for Claude', 'aimodel' => 'which Claude', 'follow' => 'follow-ups', 'goal' => 'goal', 'address' => 'address', 'asks' => 'questions by text', 'tmenu' => 'the word MENU', 'callme' => 'the words CALL ME', 'webform' => 'form for your website' ); }
 function cbm_happen_r( WP_REST_Request $q ) {
 	global $wpdb; $t = cbm_happen_t(); $o = function ( $l ) { return array_map( function ( $x ) { return array( 'at' => cbm_fu_when( $x['at'] ), 'what' => $x['what'], 'who' => cbs_name( (string) $x['who'] ), 'peer' => 0 === strpos( $x['ref'], '+' ) ? $x['ref'] : '', 'name' => 0 === strpos( $x['ref'], '+' ) ? cbm_ph_name( $x['ref'] ) : '' ); }, $l ); };
 	if ( $id = (int) $q['call'] ) { $s = $wpdb->get_row( $wpdb->prepare( 'SELECT sid, status, error FROM ' . cbm_sms_table() . " WHERE id = %d AND dir = 'cin'", $id ), ARRAY_A ); return $s ? $o( $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $t WHERE k = 'call' AND ref = %s ORDER BY id LIMIT 60", $s['sid'] ), ARRAY_A ) ) : cbm_line_bad( 'This call was not found.', 404 ); }
 	return $o( $wpdb->get_results( "SELECT * FROM $t WHERE k = 'set' ORDER BY id DESC LIMIT 100", ARRAY_A ) );
 }
 add_action( 'cbm_sched_tick', function () { if ( '1' === get_option( 'cbm_fu_db' ) && ! get_transient( 'cbm_happen_old' ) ) { set_transient( 'cbm_happen_old', 1, DAY_IN_SECONDS ); global $wpdb; $wpdb->query( $wpdb->prepare( 'DELETE FROM ' . cbm_happen_t() . ' WHERE at < %s', gmdate( 'Y-m-d H:i:s', time() - 90 * DAY_IN_SECONDS ) ) ); } }, 46 );
+
+/* ---------- a call as it happens ----------
+ * The moment a caller hears the greeting, the owner gets a notification; it opens #call/<id>: the menu as a tree, with the place where the caller is now.
+ * The places are kept a week (transient cbm_lv_<id>); the words come from cbm_happen. Only watches: the menu does not change, and a problem here never stops a call. */
+add_filter( 'cb_ivr_answer', function ( $x, $step, $q, $p ) {
+	if ( null !== $x || isset( $GLOBALS['cbm_menu_try'] ) ) return $x;
+	try {
+		$sid = (string) ( 'accept' === $step ? $p['ParentCallSid'] ?? '' : $p['CallSid'] ?? '' ); if ( ! preg_match( '/^CA[0-9a-f]{32}$/', $sid ) ) return $x;
+		if ( ! in_array( $step, array( 'start', 'menu', 'key', 'accept', 'after', 'message', 'bye' ), true ) || ( 'accept' === $step && '1' !== ( $p['Digits'] ?? '' ) ) ) return $x;
+		global $wpdb; $id = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . cbm_sms_table() . " WHERE sid = %s AND dir = 'cin'", $sid ) ); if ( ! $id ) return $x; $GLOBALS['cbm_live_id'] = $id;
+		$e = array( 's' => $step, 'm' => (string) ( $q['m'] ?? 'main' ) );
+		if ( 'key' === $step ) { $k = (string) ( $p['Digits'] ?? '' ); $i = empty( $q['one'] ) ? cbm_menu_key( cbm_menu(), $e['m'], $k, cbm_line_now()->format( 'Y-m-d' ) ) : null; $e['r'] = $i ? $i['m'] . '.' . $i['id'] : (string) ( $q['one'] ?? '' ); if ( ! empty( $q['one'] ) ) $e['o'] = $k; }
+		if ( 'message' === $step && ! empty( $q['b'] ) ) $e['r'] = (string) $q['b'];
+		if ( cbm_hear_gone( $step, $q, $p ) ) $e['x'] = 1; if ( ( 'start' !== $step || ! empty( $e['x'] ) ) && $st = cbm_hear_stop( $sid ) ) $e['h'] = array( $st[0], ! empty( $e['x'] ) ? 'x' : ( 'key' === $step ? 'k' . substr( (string) ( $p['Digits'] ?? '' ), 0, 1 ) : ( 'accept' === $step ? 'a' : 'v' ) ), $st[2] );
+		$l = array_slice( (array) ( get_transient( "cbm_lv_$id" ) ?: array() ), -59 ); $l[] = $e; set_transient( "cbm_lv_$id", $l, WEEK_IN_SECONDS );
+		if ( 'start' === $step && empty( $q['again'] ) && cbm_line()['callstart'] && ! cbm_menu_now()['quiet'] ) { // never on Shabbat and Yom Tov
+			$peer = cbm_ph_peer( $p['From'] ?? '' );
+			register_shutdown_function( function () use ( $peer, $id ) { if ( function_exists( 'fastcgi_finish_request' ) ) fastcgi_finish_request(); try { cbm_live_tell( $peer, $id ); } catch ( Throwable $e ) {} } ); // after the answer went out, so the caller does not wait
+		}
+	} catch ( Throwable $e ) {}
+	return $x;
+}, 30, 4 );
+function cbm_live_tell( $p, $id ) { // the same tag as "Incoming call" (phone.php), which takes its place when a phone rings
+	$n = cbm_ph_name( $p ); $num = 'private' === $p ? '' : cbm_sms_pretty( $p ); $may = $n === $num ? cbm_sms_maybe( $p ) : '';
+	return cbm_push_notify( 'texts', $n === $num && $may ? "Possibly $may" : $n, 'Calling now, hears the greeting' . ( $num && ( $n !== $num || $may ) ? " · $num" : '' ) . ( ( $b = cbm_live_words( $p, $id ) ) ? "\n$b" : '' ), "/#call/$id", 'call' . $p, true );
+}
+/** The menu as a tree: every number that works today, with the submenus under it. */
+function cbm_live_tree( $M, $m = 'main', $up = array() ) {
+	$o = array(); $d = cbm_line_now()->format( 'Y-m-d' ); $w = array( 'say' => 'Plays information', 'give' => 'Takes a donation', 'vm' => 'Takes a message', 'text' => 'Sends a text', 'back' => 'Asks for a call back', 'class' => 'The class line', 'main' => 'Back to the main menu', 'again' => 'Plays it again' );
+	foreach ( (array) ( $M['menus'][ $m ]['items'] ?? array() ) as $x ) {
+		if ( 'key' !== $x['k'] || ! cbm_menu_live( $x, $d ) ) continue; $do = (string) ( $x['do'] ?? '' ); $s = (string) ( $x['menu'] ?? '' ); $sub = 'menu' === $do && isset( $M['menus'][ $s ] ) && 'main' !== $s && $s !== $m && ! in_array( $s, $up, true );
+		$o[] = array( 'r' => $m . '.' . $x['id'], 'key' => (string) $x['key'], 'name' => $x['name'], 'does' => 'ring' === $do ? 'Rings ' . implode( ! empty( $x['seq'] ) ? ', then ' : ', ', array_map( function ( $i ) use ( $M ) { return cbm_happen_phone( cbm_menu_phone( $M, $i ) ); }, cbm_menu_tos( $x ) ) ) : ( 'menu' === $do ? 'Opens a submenu' : $w[ $do ] ?? '' ) ) + ( $sub ? array( 'm' => $s, 'sub' => cbm_live_tree( $M, $s, array_merge( $up, array( $m ) ) ) ) : array() );
+	}
+	return $o;
+}
+/** Where the caller is: [place in the tree, in words]. */
+function cbm_live_at( $M, $l ) {
+	$r = ''; $w = ''; $ok = false; foreach ( $l as $e ) { $it = ! empty( $e['r'] ) ? cbm_menu_item( $M, $e['r'] ) : null; $n = $it['name'] ?? ''; if ( ! empty( $e['x'] ) ) { $w = 'Hung up'; continue; }
+		switch ( $e['s'] ) {
+			case 'start': $r = 'main'; $w = 'Listening to the greeting'; break;
+			case 'menu': $r = 'm:' . $e['m']; $w = 'Listening to “' . ( $M['menus'][ $e['m'] ]['name'] ?? 'a submenu' ) . '”'; break;
+			case 'key': $d = (string) ( $it['do'] ?? '' ); if ( ! $it ) { $w = 'Pressed a number that is not in the menu'; break; } $r = $e['r']; $w = 'ring' === $d || '1' === ( $e['o'] ?? '' ) ? 'Ringing: ' . $n : ( 'say' === $d ? 'Listening to: ' . $n : ( 'class' === $d ? 'On the class line' : $n ) ); break;
+			case 'accept': $w = 'Talking'; $ok = true; break;
+			case 'after': $w = $ok ? 'The call ended' : 'Ringing the next phone'; break; // or the voicemail, which comes right after
+			case 'message': if ( $it ) $r = $e['r']; $w = 'At the voicemail'; break;
+			case 'bye': $w = 'Left a message'; break;
+		} }
+	return array( $r, $w );
+}
+/** "Before you answer": [[what, words]] about the caller. Kept 10 minutes with the call, because the page asks every second; made ready when the call begins. */
+function cbm_live_facts( $p, $id ) {
+	$o = get_transient( "cbm_lf_$id" ); if ( is_array( $o ) ) return $o; $o = array(); if ( ! cbm_line()['brief'] || 'private' === $p ) return $o; global $wpdb; $t = cbm_sms_table(); $try = function ( $f ) { try { return $f(); } catch ( Throwable $e ) { return null; } };
+	$ago = function ( $ymd ) { $d = (int) round( ( strtotime( cbm_line_now()->format( 'Y-m-d' ) . ' UTC' ) - strtotime( "$ymd UTC" ) ) / DAY_IN_SECONDS ); return $d < 1 ? 'today' : ( 1 === $d ? 'yesterday' : ( $d < 60 ? "$d days ago" : ( $d < 360 ? round( $d / 30.4 ) . ' months ago' : 'in ' . gmdate( 'F Y', strtotime( "$ymd 12:00 UTC" ) ) ) ) ); };
+	$at = function ( $w ) use ( $wpdb, $t, $p, $id ) { return $wpdb->get_var( $wpdb->prepare( "SELECT created_at FROM $t WHERE peer = %s AND id <> %d AND $w ORDER BY created_at DESC LIMIT 1", $p, $id ) ); };
+	foreach ( array( 'Last spoke' => "dir IN ('cal','cin') AND status = 'done'", 'Last voicemail' => "dir = 'cin' AND status = 'voicemail'", 'Last message' => "dir IN ('in','out') AND status NOT IN ('failed','undelivered','canceled')" ) as $n => $w ) if ( $x = $at( $w ) ) $o[] = array( $n, ucfirst( $ago( get_date_from_gmt( $x, 'Y-m-d' ) ) ), 'c', strtotime( "$x UTC" ) ); // c: for the "Last connection" box
+	$x = $wpdb->get_row( $wpdb->prepare( "SELECT dir, body, created_at FROM $t WHERE peer = %s AND dir IN ('nte','ain') ORDER BY created_at DESC, id DESC LIMIT 1", $p ), ARRAY_A ); // ain: notes of a call
+	if ( $x ) { $b = trim( preg_replace( '/\s+/u', ' ', 'ain' === $x['dir'] ? (string) ( json_decode( $x['body'], true )['s'] ?? '' ) : $x['body'] ) ); if ( '' !== $b ) $o[] = array( 'Latest note', ( mb_strlen( $b ) > 180 ? mb_substr( $b, 0, 179 ) . '…' : $b ) . ' (' . $ago( get_date_from_gmt( $x['created_at'], 'Y-m-d' ) ) . ')' ); }
+	$h = array_keys( (array) $try( function () use ( $p ) { return cbm_sms_holders( $p ); } ) );
+	foreach ( (array) $try( 'cbm_line_week' ) as $w ) if ( $w['cid'] && in_array( $w['cid'], $h, true ) ) $o[] = array( 'yahrzeit' === $w['kind'] ? 'Yahrzeit of ' . $w['of'] : ( 'hbirthday' === $w['kind'] ? 'Hebrew birthday' : 'Birthday' ), ucfirst( cbm_line_day( $w['date'], 'birthday' !== $w['kind'] ) ) );
+	$g = array( '', '' ); foreach ( (array) $try( 'cbm_cl_people' ) as $x ) if ( ! empty( $x['gifts'] ) && ( $h ? in_array( (int) $x['cid'], array_map( 'intval', $h ), true ) : $x['peer'] === $p ) && $x['gifts']['last'] > $g[0] ) $g = array( $x['gifts']['last'], cbm_cl_money( (float) $x['gifts']['amt'] ) );
+	$x = $try( function () use ( $p ) { return cbm_home_given( '2000-01-01' )[ $p ] ?? null; } ); if ( $x && $x[0] > $g[0] ) $g = $x; if ( $g[0] ) $o[] = array( 'Last donation', $g[1] . ', ' . $ago( $g[0] ), 'g', $g[1], ucfirst( $ago( $g[0] ) ) );
+	if ( '1' === get_option( 'cbm_fu_db' ) ) foreach ( array_slice( cbm_fu_list( $wpdb->prepare( "st = 'open' AND priv = 0 AND peer = %s", $p ) ), 0, 3 ) as $f ) $o[] = array( 'Follow-up', $f['title'] ?: $f['k'] );
+	set_transient( "cbm_lf_$id", $o, 600 ); return $o;
+}
+/** The same in the notification, a line each. Ringing must not wait, so then only what is ready ($now). */
+function cbm_live_words( $p, $id, $now = false ) { $o = $now ? ( $id ? get_transient( "cbm_lf_$id" ) : false ) : cbm_live_facts( $p, $id ); return is_array( $o ) && $o ? implode( "\n", array_map( function ( $x ) { return $x[0] . ': ' . $x[1]; }, $o ) ) : cbm_line_brief( $p ); }
+/** "Don't ring me" (on = 1, or 0 to ring again): the caller goes on in the menu as usual; what would ring a phone goes to the voicemail instead (cbm_menu_ring in menu.php). While it rings already: the phones stop and the caller goes to the voicemail. Without "on" (an app that is still open from before): to the voicemail now. */
+function cbm_hush( $sid, $on = null ) { $k = "cbm_hush_$sid"; if ( null === $on ) return cbm_ring_ok( $sid ) && get_transient( $k ); if ( $on ) set_transient( $k, 1, 3 * HOUR_IN_SECONDS ); else delete_transient( $k ); return (bool) $on; }
+function cbm_decline_r( WP_REST_Request $q ) {
+	global $wpdb; $id = (int) $q['call']; $x = $wpdb->get_row( $wpdb->prepare( 'SELECT sid, status FROM ' . cbm_sms_table() . " WHERE id = %d AND dir = 'cin'", $id ), ARRAY_A ); if ( ! $x || ! cbm_ring_ok( $x['sid'] ) ) return cbm_line_bad( 'This call was not found.', 404 ); if ( ! cbm_menu_on() ) return cbm_line_bad( 'To do this, turn on your Call Flow first.' );
+	$c = $x['sid']; if ( 'calling' !== $x['status'] || ! empty( cbm_ring_all()[ $c ]['by'] ) ) return cbm_line_bad( 'This call was already picked up, or it is over.' );
+	$d = cbm_sms_api( 'GET', "/Calls/$c.json", null, 5 ); if ( is_wp_error( $d ) ) return $d; if ( 'in-progress' !== ( $d['status'] ?? '' ) ) return cbm_line_bad( 'They already hung up.' );
+	$at = cbm_live_at( cbm_menu(), (array) ( get_transient( "cbm_lv_$id" ) ?: array() ) );
+	if ( null !== $q['on'] && 0 !== strpos( $at[1], 'Ringing' ) ) { $on = '1' === (string) $q['on']; if ( $on !== (bool) cbm_hush( $c ) ) { cbm_hush( $c, $on ); cbm_happen( 'call', $c, $on ? 'You chose: don’t ring me' : 'You chose: ring me' ); } return array( 'ok' => true, 'hush' => $on ? 1 : 0 ); }
+	$at = $at[0]; $a = array( 'why' => 'missed' ) + ( cbm_menu_item( cbm_menu(), $at ) ? array( 'b' => $at ) : array() );
+	$d = cbm_sms_api( 'POST', "/Calls/$c.json", array( 'Twiml' => '<Response>' . cb_ivr_go( 'message', $a ) . '</Response>' ), 6 ); if ( is_wp_error( $d ) ) return $d;
+	cbm_ring_stop( $c ); cbm_happen( 'call', $c, 'You stopped the ringing' ); return array( 'ok' => true, 'sent' => 1 );
+}
+function cbm_live_r( WP_REST_Request $q ) {
+	global $wpdb; $id = (int) $q['call']; $x = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . cbm_sms_table() . " WHERE id = %d AND dir = 'cin'", $id ), ARRAY_A ); if ( ! $x ) return cbm_line_bad( 'This call was not found.', 404 );
+	$live = 0; if ( in_array( $x['status'], array( 'calling', 'answered', 'class' ), true ) && time() - strtotime( $x['created_at'] . ' UTC' ) < 3 * HOUR_IN_SECONDS ) { // only Twilio knows that somebody hung up
+		$s = get_transient( "cbm_lvs_$id" ); if ( ! $s ) { $d = cbm_sms_api( 'GET', '/Calls/' . $x['sid'] . '.json', null, 4 ); $s = is_wp_error( $d ) ? 'unknown' : (string) ( $d['status'] ?? 'unknown' ); set_transient( "cbm_lvs_$id", $s, in_array( $s, array( 'completed', 'canceled', 'failed', 'busy', 'no-answer' ), true ) ? HOUR_IN_SECONDS : 3 ); }
+		$live = in_array( $s, array( 'in-progress', 'ringing', 'queued' ), true ) ? 1 : ( 'unknown' === $s ? -1 : 0 ); }
+	$h = 1 === $live && 'calling' === $x['status'] ? get_transient( "cbm_lh_$id" ) : null;
+	$M = cbm_menu(); $l = (array) ( get_transient( "cbm_lv_$id" ) ?: array() ); $at = cbm_live_at( $M, $l ); $was = array(); foreach ( $l as $e ) { if ( ! empty( $e['r'] ) ) $was[ $e['r'] ] = 1; if ( 'menu' === $e['s'] ) $was[ 'm:' . $e['m'] ] = 1; }
+	$gr = get_transient( "cbm_lg_$id" ) ?: null; $stop = null; foreach ( $l as $e ) if ( $gr && ! empty( $e['h'] ) && $e['h'][2] === $gr['t'] ) { $stop = array( $e['h'][0], $e['h'][1] ); break; } // how far the greeting went for them
+	$p = $x['peer']; $n = cbm_ph_name( $p ); $num = 'private' === $p ? '' : cbm_sms_pretty( $p );
+	return array( 'id' => $id, 'peer' => $p, 'name' => $n === $num ? '' : $n, 'maybe' => $n === $num ? cbm_sms_maybe( $p ) : '', 'num' => $num, 'at' => str_replace( ' ', 'T', $x['created_at'] ) . 'Z', 'live' => $live, 'clock' => microtime( true ), 'hear' => $h ?: null, 'gr' => $gr, 'stop' => $stop, 'pick' => 1 === $live && 'calling' === $x['status'] && cbm_menu_on() && ! cb_ivr_quiet() ? 1 : 0, 'status' => $x['status'], 'here' => $at[0], 'now' => $at[1], 'was' => array_keys( $was ), 'facts' => cbm_live_facts( $p, $id ), 'say' => cbm_lvt_say( $x ), 'hush' => cbm_hush( $x['sid'] ) ? 1 : 0, 'ring' => 0 === strpos( $at[1], 'Ringing' ) ? 1 : 0, 'dec' => $l && ! in_array( end( $l )['s'], array( 'message', 'bye' ), true ) ? 1 : 0, 'tree' => cbm_menu_on() ? cbm_live_tree( $M ) : array(),
+		'log' => array_map( function ( $r ) { return array( 'at' => cbm_fu_when( $r['at'] ), 'what' => $r['what'] ); }, $wpdb->get_results( $wpdb->prepare( 'SELECT at, what FROM ' . cbm_happen_t() . " WHERE k = 'call' AND ref = %s ORDER BY id LIMIT 60", $x['sid'] ), ARRAY_A ) ) );
+}
+
+/* ---- what the caller hears: the sounds of the last answer to Twilio, in order, with their words and seconds (transient cbm_lh_<id>) ---- */
+add_filter( 'cb_ivr_menu', function ( $x, $step, $q, $p ) {
+	if ( ! is_string( $x ) || isset( $GLOBALS['cbm_menu_try'] ) ) return $x;
+	try {
+		$sid = (string) ( $p['CallSid'] ?? '' ); $h = cbm_hear_list( $x ); if ( ! $h['l'] && '' === $h['end'] || ! preg_match( '/^CA[0-9a-f]{32}$/', $sid ) ) return $x; global $wpdb;
+		$id = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . cbm_sms_table() . " WHERE sid = %s AND dir = 'cin'", $sid ) ); if ( ! $id || cbm_hear_gone( $step, $q, $p ) ) return $x; $h = array( 't' => microtime( true ) ) + $h;
+		if ( in_array( $step, array( 'start', 'menu' ), true ) && ! empty( $GLOBALS['cbm_parts'] ) ) { $h['p'] = cbm_hear_parts( $h['l'], $GLOBALS['cbm_parts'] ); if ( 'start' === $step && empty( $q['again'] ) ) set_transient( "cbm_lg_$id", array( 't' => $h['t'], 'p' => $h['p'] ), WEEK_IN_SECONDS ); } unset( $GLOBALS['cbm_parts'] );
+		set_transient( "cbm_lh_$id", $h, HOUR_IN_SECONDS );
+	} catch ( Throwable $e ) {}
+	return $x;
+}, 99, 4 );
+/** The caller is gone: Twilio then still asks for the next step, with the call already completed. */
+function cbm_hear_gone( $step, $q, $p ) { return 'completed' === ( $p['CallStatus'] ?? '' ) && ( in_array( $step, array( 'message', 'menu' ), true ) || ( 'start' === $step && ! empty( $q['again'] ) ) || ( 'after' === $step && in_array( $p['DialCallStatus'] ?? '', array( 'no-answer', 'canceled' ), true ) ) ); }
+/** The greeting part by part: [name, number to press, first sound, how many sounds, words, second it begins]. Sounds outside the menu lines are announcements. */
+function cbm_hear_parts( $l, $parts ) {
+	$o = array(); $at = 0; $sec = 0; $add = function ( $n, $k, $c ) use ( &$o, &$at, &$sec, $l ) { $c = min( $c, count( $l ) - $at ); if ( $c < 1 ) return; $s = array_slice( $l, $at, $c ); $o[] = array( $n, $k, $at, $c, implode( ' ', array_column( $s, 0 ) ), round( $sec, 1 ) ); $at += $c; $sec += array_sum( array_column( $s, 1 ) ); };
+	foreach ( $parts as $x ) { if ( $x[2] > $at ) $add( 'Announcement', '', $x[2] - $at ); $add( $x[0], $x[1], $x[3] ); } $add( 'Announcement', '', count( $l ) - $at ); return $o;
+}
+/** Which part they were hearing at this moment: [index, name ('' = all of it was over), which greeting]. Null when no greeting was playing. */
+function cbm_hear_stop( $sid ) {
+	global $wpdb; static $was = array(); if ( array_key_exists( $sid, $was ) ) return $was[ $sid ]; $id = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . cbm_sms_table() . " WHERE sid = %s AND dir = 'cin'", $sid ) ); $h = $id ? get_transient( "cbm_lh_$id" ) : null; if ( empty( $h['p'] ) ) return $was[ $sid ] = null;
+	$s = microtime( true ) - $h['t'] - CBM_HEAR_LEAD; $i = 0; while ( $i < count( $h['l'] ) && $s >= $h['l'][ $i ][1] ) $s -= $h['l'][ $i++ ][1]; foreach ( $h['p'] as $k => $x ) if ( $i < $x[2] + $x[3] ) return $was[ $sid ] = array( $k, $x[0], $h['t'] ); return $was[ $sid ] = array( count( $h['p'] ), '', $h['t'] );
+}
+const CBM_HEAR_LEAD = 1.2; // seconds from our answer to the first word (measured on real calls with Twilio's list of played sounds); community.js, where
+function cbm_hear_list( $x ) { // {l: [[words, seconds, address of the sound, when each word is said]], end: what comes after them}
+	$l = array(); $s = cbm_menu_snds(); $wt = function_exists( 'cbm_wt' ) ? cbm_wt() : array(); $no = array(); preg_match_all( '#<Play>([^<]+)</Play>|<Say[^>]*>([^<]*)</Say>#', preg_split( '/<(Record|Dial|Enqueue|Redirect)\b/', $x )[0], $m, PREG_SET_ORDER );
+	foreach ( $m as $a ) {
+		if ( isset( $a[2] ) ) { $t = html_entity_decode( $a[2], ENT_QUOTES | ENT_XML1, 'UTF-8' ); $l[] = array( $t, round( 0.5 + mb_strlen( $t ) * 0.065, 2 ), '' ); continue; } // Twilio's own voice: about so long
+		$u = html_entity_decode( $a[1], ENT_QUOTES | ENT_XML1, 'UTF-8' ); $k = basename( $u, '.wav' ); $f = WP_CONTENT_DIR . '/uploads/ivr/' . ( strpos( $u, '/ivr/v/' ) ? 'v' : 's' ) . "/$k.wav"; $n = 0;
+		if ( is_file( $f ) && $b = (int) ( unpack( 'V', (string) file_get_contents( $f, false, null, 28, 4 ) )[1] ?? 0 ) ) $n = round( max( 0, filesize( $f ) - 44 ) / $b, 2 );
+		$t = (string) ( $GLOBALS['cbm_said'][ $k ] ?? ( $s[ $k ]['t'] ?? '' ) ); if ( $n && '' !== $t && ! isset( $wt[ $k ] ) && $k !== cbm_ring_id() ) $no[ $k ] = $t;
+		$l[] = array( $k === cbm_ring_id() ? 'Ringing' : ( '' !== $t ? $t : ( $s[ $k ]['n'] ?? 'A recording' ) ), $n, $u, $wt[ $k ] ?? array() ); // last: the second each word is said
+	}
+	if ( $no && function_exists( 'cbm_wt_want' ) ) cbm_wt_want( $no );
+	return array( 'l' => $l, 'end' => strpos( $x, '<Record' ) ? 'rec' : ( preg_match( '/<(Dial|Enqueue)\b/', $x ) ? 'ring' : ( false !== strpos( $x, '<Gather' ) ? 'press' : '' ) ) );
+}
+
+/* ---- pick up in the app ----
+ * The app calls Twilio over the internet with a pass (step "webcall", like every call in the app). Then the caller is taken out of the menu, the voicemail or the ringing and put in
+ * the queue of menu.php (ring<call>), and the app takes them from there. When the app does not come, the queue lets them go to the voicemail. */
+function cbm_take_r( WP_REST_Request $q ) {
+	global $wpdb; $id = (int) $q['call']; if ( ! cbm_menu_on() ) return cbm_line_bad( 'To pick up here, turn on your Call Flow first.' ); if ( cb_ivr_quiet() ) return cbm_line_bad( 'Calls are off on Shabbat and Yom Tov.' );
+	$x = $wpdb->get_row( $wpdb->prepare( 'SELECT sid, status FROM ' . cbm_sms_table() . " WHERE id = %d AND dir = 'cin'", $id ), ARRAY_A ); if ( ! $x || ! cbm_ring_ok( $x['sid'] ) ) return cbm_line_bad( 'This call was not found.', 404 ); if ( 'answered' === $x['status'] ) return cbm_line_bad( 'This call was already picked up.' );
+	$d = cbm_sms_api( 'GET', '/Calls/' . $x['sid'] . '.json', null, 5 ); if ( is_wp_error( $d ) ) return $d; if ( 'in-progress' !== ( $d['status'] ?? '' ) ) return cbm_line_bad( 'They already hung up.' );
+	$app = cbm_voice_app(); if ( is_wp_error( $app ) ) return $app; $pass = bin2hex( random_bytes( 16 ) ); set_transient( 'cbm_call_w' . $pass, "take:$id", 60 ); return array( 'ok' => true, 'pass' => $pass, 'token' => cbm_voice_token( $app ) );
+}
+function cbm_take_wait( $c ) { return cbm_lvt_stop( $c ) . '<Enqueue waitUrl="' . cb_ivr_x( cb_ivr_url( 'ringing', array( 's' => 20, 'c' => $c ) ) ) . '" action="' . cb_ivr_x( cb_ivr_url( 'left', array( 'b' => 'main.x', 'c' => $c ) ) ) . '">ring' . $c . '</Enqueue>'; }
+add_filter( 'cb_ivr_answer', function ( $x, $step, $q, $p ) {
+	if ( null !== $x ) return $x; $me = (string) ( $p['CallSid'] ?? '' ); $k = 'webcall' === $step ? (string) ( $p['pass'] ?? '' ) : '';
+	if ( in_array( $step, array( 'menu', 'key', 'after', 'message', 'bye', 'start', 'recorded' ), true ) && cbm_ring_ok( $me ) && ( $at = (int) get_transient( 'cbm_take_' . $me ) ) && time() - $at < ( 'recorded' === $step ? 60 : 15 ) ) return 'recorded' === $step ? '' : cbm_take_wait( $me ); // pressed a number in the same second: still to the app. Only for a moment: when the app never came, the voicemail works as always
+	if ( ! preg_match( '/^[a-f0-9]{32}$/', $k ) || ! preg_match( '/^take:(\d+)$/', (string) get_transient( 'cbm_call_w' . $k ), $m ) ) return $x; delete_transient( 'cbm_call_w' . $k ); if ( ! cbm_ring_ok( $me ) || cb_ivr_quiet() ) return '<Hangup/>';
+	global $wpdb; $t = cbm_sms_table(); $c = (string) $wpdb->get_var( $wpdb->prepare( "SELECT sid FROM $t WHERE id = %d AND dir = 'cin'", $m[1] ) ); $no = cbm_menu_say( 'This call was already taken. Goodbye.' ) . '<Hangup/>'; if ( ! cbm_ring_ok( $c ) ) return '<Hangup/>';
+	$won = false; $in = false; // in: the caller is already in the queue, because several phones ring
+	cbm_ring_all( function ( $l ) use ( $c, $me, &$won, &$in ) { $in = ! empty( $l[ $c ]['legs'] ); if ( empty( $l[ $c ]['by'] ) ) { $l[ $c ] = array( 'at' => time(), 'legs' => $l[ $c ]['legs'] ?? array(), 'by' => $me ); $won = true; } return $l; } );
+	if ( ! $won ) return $no; if ( ! $wpdb->query( $wpdb->prepare( "UPDATE $t SET status = 'answered' WHERE id = %d AND status = 'calling'", $m[1] ) ) ) return $no;
+	set_transient( 'cbm_take_' . $c, time(), 120 ); set_transient( 'cb_ivr_ok_' . md5( $c ), 1, 3 * HOUR_IN_SECONDS );
+	if ( $in ) cbm_ring_stop( $c ); $d = null; $q1 = $in && cbm_take_inq( $c );
+	if ( ! $q1 ) cbm_sms_api( 'POST', '/Queues.json', array( 'FriendlyName' => "ring$c" ), 4 ); // it has to be there first: Dial waits at an empty queue, but gives up at once when there is none. Step "left" deletes it
+	if ( ! $q1 ) $d = cbm_sms_api( 'POST', "/Calls/$c.json", array( 'Twiml' => '<Response>' . ( cbm_rec_tell() ? cbm_menu_say( 'This call may be recorded.' ) : '' ) . cbm_take_wait( $c ) . '</Response>' ), 6 );
+	if ( is_wp_error( $d ) ) { // nothing changed for the caller
+		delete_transient( 'cbm_take_' . $c ); delete_transient( 'cb_ivr_ok_' . md5( $c ) ); $wpdb->query( $wpdb->prepare( "UPDATE $t SET status = 'calling' WHERE id = %d AND status = 'answered'", $m[1] ) ); cbm_ring_all( function ( $l ) use ( $c ) { if ( isset( $l[ $c ] ) ) $l[ $c ]['by'] = ''; return $l; } );
+		return cbm_menu_say( 'The caller hung up. Goodbye.' ) . '<Hangup/>';
+	}
+	try { apply_filters( 'cb_ivr_answer', null, 'accept', array(), array( 'Digits' => '1', 'ParentCallSid' => $c, 'CallSid' => $me, 'app' => 1 ) ); } catch ( Throwable $e ) {} // the same as when a phone took it: Recents, recording
+	return '<Dial timeout="12" timeLimit="7200" action="' . cb_ivr_x( cb_ivr_url( 'picked', array( 'b' => 'main.x', 'c' => $c ) ) ) . '"><Queue>ring' . $c . '</Queue></Dial>';
+}, 6, 4 );
+/** Is the caller waiting in the queue right now? */
+function cbm_take_inq( $c ) { $d = cbm_sms_api( 'GET', '/Queues.json?PageSize=200', null, 4 ); if ( is_wp_error( $d ) ) return false; foreach ( (array) ( $d['queues'] ?? array() ) as $k ) if ( "ring$c" === ( $k['friendly_name'] ?? '' ) ) return (int) $k['current_size'] > 0; return false; }
+
+/* ---------- after a call ----------
+ * A call on the phone itself: when it ends, a notification that opens #after/<id>: what it was about, a note, what is next. A call in the app opens that page by itself (messages.js).
+ * Every part is saved where it always was: the subject on the call, the note with the person (and in the contacts system), the next step in Follow-ups. */
+function cbm_after_tell( $sid, $sec = 0 ) {
+	global $wpdb; if ( ! cbm_ring_ok( $sid ) || ! cbm_line()['callend'] || cb_ivr_quiet() || ( $sec > 0 && $sec < 5 ) ) return;
+	$x = $wpdb->get_row( $wpdb->prepare( 'SELECT id, peer, status, who, created_at FROM ' . cbm_sms_table() . " WHERE sid = %s AND dir IN ('cal','cin')", $sid ), ARRAY_A ); if ( ! $x || ! cbm_sms_e164( $x['peer'] ) || '' !== (string) $x['who'] || in_array( $x['status'], array( 'class', 'blocked' ), true ) || time() - strtotime( $x['created_at'] . ' UTC' ) > 3 * HOUR_IN_SECONDS ) return;
+	$new = false; cbm_class_do( 'cbm_aft', function ( $l ) use ( $sid, &$new ) { foreach ( $l as $k => $u ) if ( $u < time() - 4 * HOUR_IN_SECONDS ) unset( $l[ $k ] ); if ( ! isset( $l[ $sid ] ) ) { $l[ $sid ] = time(); $new = true; } return $l; } ); if ( ! $new || get_transient( "cbm_aft_app_$sid" ) ) return; // once for a call, and not when it was in the app
+	register_shutdown_function( function () use ( $x, $sec ) { if ( function_exists( 'fastcgi_finish_request' ) ) fastcgi_finish_request(); try { cbm_push_notify( 'texts', cbm_ph_name( $x['peer'] ), 'Call ended' . ( $sec ? ', ' . sprintf( '%d:%02d', intdiv( $sec, 60 ), $sec % 60 ) : '' ) . "\nTouch to write down what it was about", '/#after/' . $x['id'], 'call' . $x['peer'] ); } catch ( Throwable $e ) {} } ); // the same tag as "Incoming call", so that one goes away
+}
+add_filter( 'cb_ivr_answer', function ( $x, $step, $q, $p ) { // only watches
+	if ( isset( $GLOBALS['cbm_menu_try'] ) || ! in_array( $step, array( 'webcall', 'accept', 'after', 'picked', 'left' ), true ) ) return $x;
+	try {
+		$me = (string) ( $p['CallSid'] ?? '' ); $c = (string) ( $q['c'] ?? '' ); $sec = (int) ( $p['DialCallDuration'] ?? 0 );
+		if ( 'webcall' === $step && cbm_ring_ok( $me ) ) set_transient( "cbm_aft_app_$me", 1, 3 * HOUR_IN_SECONDS );
+		if ( 'accept' === $step && ! empty( $p['app'] ) && cbm_ring_ok( $p['ParentCallSid'] ?? '' ) ) set_transient( 'cbm_aft_app_' . $p['ParentCallSid'], 1, 3 * HOUR_IN_SECONDS );
+		if ( 'after' === $step && cbm_ring_ok( $me ) && 'completed' === ( $p['DialCallStatus'] ?? '' ) && ( get_transient( 'cb_ivr_ok_' . md5( $me ) ) || ! empty( cbm_menu_item( cbm_menu(), (string) ( $q['b'] ?? '' ) )['direct'] ) ) ) { global $wpdb; $wpdb->update( cbm_sms_table(), array( 'status' => 'done', 'error' => $sec ), array( 'sid' => $me, 'dir' => 'cin', 'status' => 'answered' ) ); cbm_after_tell( $me, $sec ); }
+		if ( 'picked' === $step && $sec > 0 ) cbm_after_tell( $c, $sec ); if ( 'left' === $step && 0 === strpos( (string) ( $p['QueueResult'] ?? '' ), 'bridg' ) ) cbm_after_tell( $c );
+	} catch ( Throwable $e ) {} return $x;
+}, 4, 4 );
+/** What the page needs. call: the number of the call, or the phone number of somebody you just spoke with in the app. */
+function cbm_after_r( WP_REST_Request $q ) {
+	global $wpdb; $t = cbm_sms_table(); $c = (string) $q['call']; $x = '+' === substr( $c, 0, 1 ) ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $t WHERE peer = %s AND dir IN ('cal','cin') AND created_at > %s ORDER BY created_at DESC, id DESC LIMIT 1", $c, gmdate( 'Y-m-d H:i:s', time() - 4 * HOUR_IN_SECONDS ) ), ARRAY_A ) : $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $t WHERE id = %d AND dir IN ('cal','cin')", (int) $c ), ARRAY_A );
+	if ( ! $x ) return cbm_line_bad( 'This call was not found.', 404 ); $p = $x['peer']; $n = cbm_ph_name( $p ); $num = cbm_sms_e164( $p ) ? cbm_sms_pretty( $p ) : ''; $ask = '';
+	foreach ( (array) ( get_transient( 'cbm_lv_' . $x['id'] ) ?: array() ) as $e ) if ( ! empty( $e['r'] ) && $i = cbm_menu_item( cbm_menu(), $e['r'] ) ) $ask = $i['name'];
+	$w = cbm_line_now(); $d = array(); foreach ( array( 1 => 'Tomorrow', 3 => 'In 3 days', 7 => 'In a week', 30 => 'In a month' ) as $k => $l ) { list( $h, $m ) = explode( ':', cbm_line()['morning'] ); $u = $w->modify( "+$k day" )->setTime( (int) $h, (int) $m )->getTimestamp(); $f = cbm_fu_free( $u ); $d[] = array( $f, $f === $u ? $l : $w->setTimestamp( $f )->format( 'l' ), $w->setTimestamp( $f )->format( 'D, M j' ) ); } // never on Shabbat or Yom Tov
+	return array( 'id' => (int) $x['id'], 'peer' => $p, 'name' => $n === $num ? '' : $n, 'maybe' => $n === $num ? cbm_sms_maybe( $p ) : '', 'num' => $num, 'out' => 'cal' === $x['dir'] ? 1 : 0, 'at' => cbm_fu_when( $x['created_at'] ), 'sec' => 'done' === $x['status'] ? (int) $x['error'] : 0, 'subj' => (string) $x['subj'], 'ask' => $ask, 'days' => $d, 'open' => '' !== $num ? cbm_fu_list( $wpdb->prepare( "st = 'open' AND peer = %s", $p ), 'id DESC', 10 ) : array(), 'civi' => cbm_line()['civi'] && cbm_civi() && 1 === count( cbm_sms_holders( $p ) ) ? 1 : 0 );
+}
 
 /* ---------- search in everything ---------- */
 function cbm_find_r( WP_REST_Request $q ) {
@@ -162,6 +350,6 @@ function cbm_find_r( WP_REST_Request $q ) {
 
 add_action( 'rest_api_init', function () {
 	$r = function ( $p, $m, $f, $can = 'cbm_can' ) { register_rest_route( 'cbmail/v1', "/sms/$p", array( 'methods' => $m, 'callback' => $f, 'permission_callback' => $can ) ); };
-	$r( 'follow', 'GET, POST', 'cbm_fu_r' ); $r( 'apart', 'GET, POST', 'cbm_rel_r_apart' ); $r( 'private', 'POST', 'cbm_priv_r' ); $r( 'log', 'GET', 'cbm_happen_r' ); $r( 'find', 'GET', 'cbm_find_r', 'cbs_can' );
+	$r( 'follow', 'GET, POST', 'cbm_fu_r' ); $r( 'apart', 'GET, POST', 'cbm_rel_r_apart' ); $r( 'private', 'POST', 'cbm_priv_r' ); $r( 'log', 'GET', 'cbm_happen_r' ); $r( 'live', 'GET', 'cbm_live_r' ); $r( 'pickup', 'POST', 'cbm_take_r' ); $r( 'decline', 'POST', 'cbm_decline_r' ); $r( 'after', 'GET', 'cbm_after_r' ); $r( 'find', 'GET', 'cbm_find_r', 'cbs_can' );
 	$r( 'fill', 'POST', function ( $q ) { $p = (string) $q['peer']; return cbs_sees( $p ) ? array( 'body' => cbm_live( mb_substr( (string) $q['body'], 0, 1000 ), cbm_sms_e164( $p ) ) ) : cbm_line_bad( 'This could not be done.', 403 ); }, 'cbs_can' );
 } );

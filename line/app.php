@@ -2,6 +2,8 @@
 /** Chabad Line: the page of the app, its install file and the small offline page. The screens: messages.js, messages.css. */
 if ( ! defined( 'ABSPATH' ) ) exit;
 
+/** Changes whenever a file of the app changes: an app that stayed open for days sees it and loads itself again (messages.js, renew). */
+function cbs_stamp() { $t = 0; foreach ( (array) glob( __DIR__ . '/*.{js,css}', GLOB_BRACE ) as $f ) $t = max( $t, (int) filemtime( $f ) ); return $t; }
 function cbs_host_now() { return (string) parse_url( cbl( 'url' ), PHP_URL_HOST ); }
 function cbs_on_host() { return true; }
 define( 'CBS_VER', preg_replace( '/\.0$/', '', CBL_VER ) ); // on the opening screen and in Settings
@@ -10,7 +12,7 @@ function cbs_icon( $n ) { return plugins_url( "icons/msg-$n.png", __FILE__ ) . '
 
 function cbs_app( $extra ) {
 	$u = preg_replace( '#^https?://[^/]+#', '', plugin_dir_url( __FILE__ ) ); $d = plugin_dir_path( __FILE__ ); // from the app's own address, so chat.js may read the styles (light or dark by hand)
-	$c = $extra + array( 'ver' => CBS_VER, 'emoji' => $u . 'emoji.js?ver=' . filemtime( $d . 'emoji.js' ), 'crm' => cbm_crm_word(), 'up' => cbm_up_max(), 'mail' => function_exists( 'cbm_app_live' ) && cbm_app_live() ? 'https://' . CBM_APP_HOST : '', 'num' => cbl( 'num' ), 'owner' => cbl( 'owner' ), 'org' => cbl( 'org' ), 'host' => cbl( 'host' ), 'setup' => admin_url( 'setup.php' ), 'root' => cbs_url( 'wp-json/cbmail/v1/' ), 'icon' => cbs_icon( 96 ), 'me' => cbs_icon( 192 ), 'unread' => cbs_unread(), 'vm' => cbs_vm(), 'vmn' => cbm_ph_fresh(), 'book' => cbs_me() ? 1 : count( cbm_sms_book() ), 'line' => cbs_me() ? cbs_staff_state() : cbm_line_state(), 'voice' => plugins_url( 'twilio-voice-2.19.2.min.js', __FILE__ ) );
+	$c = $extra + array( 'ver' => CBS_VER, 'st' => cbs_stamp(), 'emoji' => $u . 'emoji.js?ver=' . filemtime( $d . 'emoji.js' ), 'crm' => cbm_crm_word(), 'up' => cbm_up_max(), 'mail' => function_exists( 'cbm_app_live' ) && cbm_app_live() ? 'https://' . CBM_APP_HOST : '', 'num' => cbl( 'num' ), 'owner' => cbl( 'owner' ), 'org' => cbl( 'org' ), 'host' => cbl( 'host' ), 'setup' => admin_url( 'setup.php' ), 'root' => cbs_url( 'wp-json/cbmail/v1/' ), 'icon' => cbs_icon( 96 ), 'me' => cbs_icon( 192 ), 'unread' => cbs_unread(), 'vm' => cbs_vm(), 'vmn' => cbm_ph_fresh(), 'book' => cbs_me() ? 1 : count( cbm_sms_book() ), 'line' => cbs_me() ? cbs_staff_state() : cbm_line_state(), 'voice' => plugins_url( 'twilio-voice-2.19.2.min.js', __FILE__ ) );
 	try { $q = new WP_REST_Request( 'GET', '/cbmail/v1/sms' ); $q->set_param( 'boot', 1 ); $c['boot'] = cbs_r_list( $q ); } catch ( Throwable $e ) {} // speed: the first list comes with the page
 	?><!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><?php /* never viewport-fit=cover: the installed app then runs under the phone's own buttons and the bottom bar is cut off */ ?>
@@ -39,8 +41,9 @@ function cbs_app( $extra ) {
 <script>var CBS = <?php echo wp_json_encode( $c, JSON_HEX_TAG ); ?>;
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.cbsInstall = e; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});</script>
-<?php if ( ! cbs_me() ) : ?><script src="<?php echo esc_url( $u . 'menu.js?ver=' . filemtime( $d . 'menu.js' ) ); ?>"></script><script src="<?php echo esc_url( $u . 'home.js?ver=' . filemtime( $d . 'home.js' ) ); ?>"></script>
+<?php if ( ! cbs_me() ) : ?><script src="<?php echo esc_url( $u . 'devices.js?ver=' . filemtime( $d . 'devices.js' ) ); ?>"></script><script src="<?php echo esc_url( $u . 'menu.js?ver=' . filemtime( $d . 'menu.js' ) ); ?>"></script><script src="<?php echo esc_url( $u . 'home.js?ver=' . filemtime( $d . 'home.js' ) ); ?>"></script>
 <?php endif; ?><script src="<?php echo esc_url( $u . 'community.js?ver=' . filemtime( $d . 'community.js' ) ); ?>"></script><script src="<?php echo esc_url( $u . 'chat.js?ver=' . filemtime( $d . 'chat.js' ) ); ?>"></script><script src="<?php echo esc_url( $u . 'messages.js?ver=' . filemtime( $d . 'messages.js' ) ); ?>"></script>
+<?php if ( is_file( $d . 'tour.js' ) ) : ?><script src="<?php echo esc_url( $u . 'tour.js?ver=' . filemtime( $d . 'tour.js' ) ); ?>"></script><?php endif; ?>
 </body></html>
 <?php
 }
@@ -74,11 +77,20 @@ self.addEventListener('push', e => {
     return it.length ? Promise.all(it.map(x => show(x.title, { body: x.body, tag: x.tag, data: { url: x.url } }))) : show('Chabad Line', { body: 'You have a new text message.', tag: 'cbs', data: { url: HOME } });
   }));
 });
+// One question to an open window; no answer in time = null.
+const say = (c, q, ms) => new Promise(ok => { const m = new MessageChannel(), t = setTimeout(() => ok(null), ms); m.port1.onmessage = x => { clearTimeout(t); ok(x.data); }; c.postMessage(q, [m.port2]); });
+// A tapped notification belongs in the installed app, not in a browser tab that happens to be open. A tab is used only when the app is not installed here (the app leaves a mark in the cache).
+const open1 = async url => {
+  const cs = (await clients.matchAll({ type: 'window' })).filter(w => new URL(w.url).pathname === HOME), who = await Promise.all(cs.map(c => say(c, { cbsWho: 1 }, 500)));
+  let c = cs[who.indexOf('app')];
+  if (!c && who.every(w => w === 'tab') && await caches.match(HOME + 'installed').catch(() => null)) return clients.openWindow(url);
+  c = c || cs[0]; if (!c) return clients.openWindow(url);
+  const w = await c.focus().catch(() => c) || c; // the open app goes there by itself; only when it does not answer is the page opened again
+  return await say(w, { cbsGo: url }, 1200) || c.navigate(url);
+};
 self.addEventListener('notificationclick', e => {
   e.notification.close(); const url = (e.notification.data && e.notification.data.url) || HOME;
-  e.waitUntil(clients.matchAll({ type: 'window' }).then(cs => { const c = cs.find(w => new URL(w.url).pathname === HOME); if (!c) return clients.openWindow(url);
-    // The open app goes there by itself; only when it does not answer is the page opened again.
-    return c.focus().catch(() => c).then(w => new Promise(ok => { const m = new MessageChannel(), t = setTimeout(() => ok(0), 1200); m.port1.onmessage = () => { clearTimeout(t); ok(1); }; (w || c).postMessage({ cbsGo: url }, [m.port2]); })).then(y => y || c.navigate(url)); }));
+  e.waitUntil(open1(url));
 });
 JS;
 	exit;

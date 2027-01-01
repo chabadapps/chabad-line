@@ -6,3 +6,5 @@ location / { try_files $uri /index.php$is_args$args; }
 location = /cron.php { include fastcgi_params; fastcgi_param SCRIPT_FILENAME $document_root/cron.php; fastcgi_pass unix:/run/php/php-fpm.sock; }
 location = /index.php { include fastcgi_params; fastcgi_param SCRIPT_FILENAME $document_root/index.php; fastcgi_pass unix:/run/php/php-fpm.sock; }
 location ~ \.php$ { return 404; }
+# Only with programs/setup.sh live: the text of a voicemail while they are still speaking (Twilio sends the sound here).
+location ^~ /cb-live/ws/ { proxy_pass http://127.0.0.1:18790; proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade"; proxy_set_header Host $host; proxy_read_timeout 360s; proxy_buffering off; access_log off; }

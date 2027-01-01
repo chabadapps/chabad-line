@@ -24,6 +24,12 @@ See it with made-up people: https://www.chabadapps.com/line/
 - **Donations by text.** You ask, the person answers with an amount, and the card they saved is charged. Without a saved card, or when someone texts GIVE, they get a link to a secure Stripe page. Callers can also type a card on the keypad. Gifts are saved in CiviCRM.
 - **Saved replies**, a list of who **still needs an answer**, and an **activity page** for you and each team member.
 - **Voicemail as text** and **call notes** with a to-do list, both made on your own server.
+- **See a call as it happens.** A notification comes when someone reaches your greeting. Tap it to see who it is, when you were last in touch and what they hear right now, word by word. Pick up in the app, or press *Don't ring me* and they can leave a message.
+- **Voicemail while they speak** (optional): read the words while the caller is still leaving the message, and pick up if you want. A small program on your own server writes them.
+- **After a call**, a page to save what it was about, a note and a follow-up under that person.
+- **A missed call and its voicemail are separate lines** in the log. The missed call shows what the caller heard and pressed.
+- **Signed-in devices**: every phone and computer that opened the app, with a way to sign one out. Every new sign-in sends an email.
+- **A short tour** the first time the app opens.
 - **A class line**: people call and press # for a live or a recorded class.
 - **Help from Claude**, with your own key: suggested replies, warmer or shorter wording, translation, and a summary before a call. Everything happens only when you tap it, and nothing is sent by itself. Also a view-only connection for an AI assistant such as Claude or ChatGPT. You sign in to connect it, choose what it may see, can disconnect it any time, and see a list of everything it opened. Both are off until you turn them on.
 - **One text to everyone coming to an event**, with their first names.

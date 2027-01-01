@@ -1,0 +1,40 @@
+# Chabad Line: the words of a voicemail while it is being left. programs/setup.sh live fills in the user, the group and the folder.
+# It listens only on this server (127.0.0.1:18790); nginx passes /cb-live/ws/ on to it. Sound is never saved.
+# Remove: systemctl disable --now chabad-line-live; delete this file; systemctl daemon-reload; take the /cb-live/ws/ block out of nginx
+[Unit]
+Description=Chabad Line live voicemail text
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@DIR@
+ExecStart=@DIR@/venv/bin/python -B @DIR@/live.py 18790
+Environment=HF_HUB_OFFLINE=1 OMP_NUM_THREADS=2 HOME=/tmp
+Restart=always
+RestartSec=10
+Nice=15
+CPUWeight=20
+CPUQuota=200%
+MemoryMax=1500M
+MemorySwapMax=0
+TasksMax=64
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+CapabilityBoundingSet=
+ReadWritePaths=@DIR@/live
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

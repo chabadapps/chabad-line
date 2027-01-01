@@ -23,12 +23,15 @@ function cbm_r_thisweek() {
 			$items[] = array( 'kind' => 'birthday', 'date' => $next->format( 'Y-m-d' ), 'cid' => (int) $c['id'], 'name' => $d( $c['display_name'] ), 'first' => $d( $c['first_name'] ), 'title' => $d( $c['job_title'] ),
 				'email' => $email( (int) $c['id'] ), 'note' => $age > 0 && $age < 120 ? 'turns ' . $age : '' );
 		}
+		try { // Hebrew birthdays: only on CiviCRM sites with the Hebrew_Birth_Dates custom fields
 		// Hebrew birthdays (CiviCRM's Hebrew calendar helper keeps "Next Hebrew Birthday")
 		$hb = \Civi\Api4\Contact::get( false )->addSelect( 'id', 'display_name', 'first_name', 'job_title', 'Hebrew_Birth_Dates.Next_Hebrew_Birthday', 'Hebrew_Birth_Dates.Hebrew_Date_of_Birth' )
 			->addWhere( 'Hebrew_Birth_Dates.Next_Hebrew_Birthday', '>=', $today->format( 'Y-m-d' ) )->addWhere( 'Hebrew_Birth_Dates.Next_Hebrew_Birthday', '<=', $end->format( 'Y-m-d' ) )
 			->addWhere( 'is_deleted', '=', false )->addWhere( 'is_deceased', '=', false )->setLimit( 500 )->execute();
 		foreach ( $hb as $c ) $items[] = array( 'kind' => 'hbirthday', 'date' => substr( $c['Hebrew_Birth_Dates.Next_Hebrew_Birthday'], 0, 10 ), 'cid' => (int) $c['id'], 'name' => $d( $c['display_name'] ), 'first' => $d( $c['first_name'] ),
 			'title' => $d( $c['job_title'] ), 'email' => $email( (int) $c['id'] ), 'note' => $d( $c['Hebrew_Birth_Dates.Hebrew_Date_of_Birth'] ) );
+		} catch ( Throwable $e ) {}
+		try { // yahrzeits: only with the Yahrzeit_Dates fields and the Yahrzeit_observed_by relationship
 		// yahrzeits: the person who passed away (contact A of "Yahrzeit observed by") and the family who observe it (contact B)
 		$yz = \Civi\Api4\Contact::get( false )->addSelect( 'id', 'display_name', 'Yahrzeit_Dates.Next_Hebrew_Yahrzeit', 'Yahrzeit_Dates.Next_English_Yahrzeit', 'Yahrzeit_Dates.Hebrew_Date_of_Death' )
 			->addClause( 'OR', array( 'AND', array( array( 'Yahrzeit_Dates.Next_Hebrew_Yahrzeit', '>=', $today->format( 'Y-m-d' ) ), array( 'Yahrzeit_Dates.Next_Hebrew_Yahrzeit', '<=', $end->format( 'Y-m-d' ) ) ) ),
@@ -42,6 +45,7 @@ function cbm_r_thisweek() {
 			foreach ( $rel as $r ) $fam[] = array( 'cid' => (int) $r['contact_id_b'], 'name' => $d( $r['contact_id_b.display_name'] ), 'first' => $d( $r['contact_id_b.first_name'] ), 'title' => $d( $r['contact_id_b.job_title'] ), 'email' => $email( (int) $r['contact_id_b'] ) );
 			$items[] = array( 'kind' => 'yahrzeit', 'date' => substr( $date, 0, 10 ), 'cid' => (int) $c['id'], 'name' => $d( $c['display_name'] ), 'note' => $d( $c['Yahrzeit_Dates.Hebrew_Date_of_Death'] ), 'family' => $fam );
 		}
+		} catch ( Throwable $e ) {}
 	} catch ( Throwable $e ) { return array( 'items' => $items, 'error' => $e->getMessage() ); }
 	usort( $items, function ( $a, $b ) { return strcmp( $a['date'], $b['date'] ); } );
 	$stats = get_transient( 'cbm_tw_stats' );

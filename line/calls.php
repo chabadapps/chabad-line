@@ -51,6 +51,7 @@ function cbm_call_go( $sid, $to, $by = '' ) { // note the call and connect it
 /** Our phone line was called. Null = the usual phone menu. */
 add_filter( 'cb_ivr_answer', function ( $x, $step, $q, $p ) {
 	$sid = (string) ( $p['CallSid'] ?? '' );
+	if ( 'webcall' === $step && null !== $x ) return $x; // picked up in the app (community.php)
 	if ( 'webcall' === $step ) {
 		$k = (string) ( $p['pass'] ?? '' ); $to = preg_match( '/^[a-f0-9]{32}$/', $k ) ? (string) get_transient( 'cbm_call_w' . $k ) : ''; if ( $to ) delete_transient( 'cbm_call_w' . $k ); $by = $to ? (string) get_transient( 'cbm_call_b' . $k ) : '';
 		return $to && cbm_call_ok( $to ) && ! cb_ivr_quiet() && preg_match( '/^CA[0-9a-f]{32}$/', $sid ) ? cbm_call_go( $sid, $to, $by ) : '<Hangup/>';
@@ -71,6 +72,7 @@ add_filter( 'cb_ivr_answer', function ( $x, $step, $q, $p ) {
 function cbm_call_end( $sid, $s, $sec ) {
 	global $wpdb; $w = array( 'completed' => 'done', 'answered' => 'done', 'busy' => 'busy', 'no-answer' => 'noanswer', 'canceled' => 'noanswer', 'failed' => 'nogo' );
 	if ( isset( $w[ $s ] ) ) $wpdb->update( cbm_sms_table(), array( 'status' => $w[ $s ], 'error' => $sec ), array( 'sid' => $sid, 'dir' => 'cal' ) );
+	if ( 'done' === ( $w[ $s ] ?? '' ) && function_exists( 'cbm_after_tell' ) ) cbm_after_tell( $sid, $sec );
 }
 /** Calls that have no ending yet: ask Twilio (when the owner hangs up first, the ending may not be sent). */
 function cbm_call_settle() {

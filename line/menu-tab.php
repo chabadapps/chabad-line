@@ -125,7 +125,7 @@ function cbm_menu_voice( $t ) { $k = cbm_menu_vkey( $t ); return is_file( CBL_DA
 function cbm_menu_miss( $t ) { if ( ! cbl_prog( 'voice' ) ) return; // not made yet: Twilio's voice says it now, ours from the next time
 	if ( isset( $GLOBALS['cbm_menu_try'] ) || mb_strlen( $t ) > 900 ) return; $q = (array) get_option( 'cbm_voice_q', array() ); if ( in_array( $t, $q, true ) ) return; $q[] = $t; update_option( 'cbm_voice_q', array_slice( $q, -40 ), false );
 }
-function cbm_menu_say( $t ) { $t = trim( $t ); if ( '' === $t ) return ''; $u = cbm_menu_voice( $t ); if ( $u ) return '<Play>' . cb_ivr_x( $u ) . '</Play>'; cbm_menu_miss( $t ); return '<Say voice="Polly.Joanna-Neural">' . cb_ivr_x( $t ) . '</Say>'; }
+function cbm_menu_say( $t ) { $t = trim( $t ); if ( '' === $t ) return ''; $u = cbm_menu_voice( $t ); if ( $u ) $GLOBALS['cbm_said'][ basename( $u, '.wav' ) ] = $t; if ( $u ) return '<Play>' . cb_ivr_x( $u ) . '</Play>'; cbm_menu_miss( $t ); return '<Say voice="Polly.Joanna-Neural">' . cb_ivr_x( $t ) . '</Say>'; }
 function cbm_menu_snd( $id ) { return preg_match( '/^[a-f0-9]{32}$/', (string) $id ) && is_file( CBL_DATA . "/ivr/s/$id.wav" ) ? '<Play>' . cb_ivr_x( cbl_snd_url( "s/$id.wav" ) ) . '</Play>' : ''; }
 function cbm_menu_play( $l, $x = null ) { $h = ''; foreach ( (array) $l as $p ) $h .= isset( $p['s'] ) ? cbm_menu_snd( $p['s'] ) : cbm_menu_say( cbm_menu_words( (string) ( $p['t'] ?? '' ), $x ) ); return $h; }
 /** The words that go with a number: "For general assistance, please press 1". */
@@ -160,11 +160,12 @@ function cbm_menu_step( $step, $q, $p ) {
 				$a[ (int) $x['pos'] ] .= $s;
 			}
 			if ( 'main' === $m && ! $again ) $h .= $c['quiet'] ? $sys( 'shabbat' === $c['quiet'] ? 'shab' : 'yt' ) : ( 'closed' === $c['shut'] ? $sys( 'closed' ) : '' );
-			$n = 0; $keys = false; $h .= $a[0]; $skip = $again || ( 'main' === $m && $c['quiet'] && empty( $M['hello'] ) );
+			$n = 0; $keys = false; $GLOBALS['cbm_parts'] = array(); $cnt = function ( $s ) { return substr_count( $s, '<Play>' ) + substr_count( $s, '<Say ' ); }; $h .= $a[0]; $skip = $again || ( 'main' === $m && $c['quiet'] && empty( $M['hello'] ) );
 			foreach ( $M['menus'][ $m ]['items'] as $x ) {
 				if ( 'key' === $x['k'] && ! $keys ) { $keys = true; if ( ! $n ) $h .= $a[1]; $h .= $a[2]; }
 				if ( ! cbm_menu_live( $x, $c['ymd'] ) || ( 'say' === $x['k'] && ! $keys && $skip ) ) continue;
-				$h .= cbm_menu_play( cbm_menu_line( $M, $x ) ); if ( 'say' === $x['k'] && ! $keys && 1 === ++$n ) $h .= $a[1];
+				$z = $cnt( $h ); $h .= cbm_menu_play( cbm_menu_line( $M, $x ) ); if ( $cnt( $h ) > $z ) $GLOBALS['cbm_parts'][] = array( $x['name'], 'key' === $x['k'] ? (string) $x['key'] : '', $z, $cnt( $h ) - $z ); // for the live call page (community.php)
+				if ( 'say' === $x['k'] && ! $keys && 1 === ++$n ) $h .= $a[1];
 			}
 			if ( ! $keys ) $h .= ( $n ? '' : $a[1] ) . $a[2];
 			$e = $M['menus'][ $m ]['end'] ?? 'vm'; $end = 'hang' === $e ? '<Hangup/>' : ( 'main' === $e && 'main' !== $m ? cbm_menu_goto( 'main' ) : cb_ivr_go( 'message' ) );
@@ -202,7 +203,7 @@ function cbm_menu_step( $step, $q, $p ) {
 			if ( '' === $g ) $g = $sys( array( 'quiet' => 'vmshab', 'closed' => 'vmclosed', 'paused' => 'vmpaused', 'missed' => 'vmmiss' )[ $why ] ?? 'vm' );
 			if ( in_array( $why, array( 'closed', 'paused', 'rest' ), true ) && apply_filters( 'cb_ivr_urgent', false ) ) foreach ( $M['menus']['main']['items'] as $x ) if ( 'key' === $x['k'] && ! empty( $x['urgent'] ) && 'ring' === $x['do'] && cbm_menu_live( $x, $c['ymd'] ) ) { $g .= cbm_menu_say( 'For ' . lcfirst( $x['name'] ) . ', press ' . cbm_menu_keyname( $x['key'] ) . '.' ); break; }
 			if ( ! empty( $it['urgent'] ) ) $g .= cbm_menu_say( 'If anyone is in danger, please hang up and call 9 1 1.' );
-			return cbm_menu_gather( $g, 'main', 1 ) . '<Record maxLength="240" timeout="6" finishOnKey="#" playBeep="true" action="' . cb_ivr_x( cb_ivr_url( 'bye' ) ) . '" recordingStatusCallback="' . cb_ivr_x( cb_ivr_url( 'recorded', array( 'b' => $ref ?: 'main.x', 'from' => preg_replace( '/\D/', '', (string) ( $p['From'] ?? '' ) ) ) ) ) . '"/>' . ( 'back' === $why ? cbm_menu_say( 'Thank you. Goodbye.' ) : $sys( 'none' ) ) . '<Hangup/>';
+			return cbm_menu_gather( $g, 'main', 1 ) . cbm_lvt_start( (string) ( $p['CallSid'] ?? '' ) ) . '<Record maxLength="240" timeout="6" finishOnKey="#" playBeep="true" action="' . cb_ivr_x( cb_ivr_url( 'bye' ) ) . '" recordingStatusCallback="' . cb_ivr_x( cb_ivr_url( 'recorded', array( 'b' => $ref ?: 'main.x', 'from' => preg_replace( '/\D/', '', (string) ( $p['From'] ?? '' ) ) ) ) ) . '"/>' . ( 'back' === $why ? cbm_menu_say( 'Thank you. Goodbye.' ) : $sys( 'none' ) ) . '<Hangup/>';
 		case 'bye': return $sys( 'bye' ) . '<Hangup/>';
 	}
 	return null;
@@ -238,6 +239,7 @@ function cbm_menu_askback( $x, $c, $p ) {
 function cbm_menu_ring( $M, $x, $c, $p, $i = 0 ) { // $i = the place in the list, when phones ring one after another
 	$ref = $x['m'] . '.' . $x['id']; $q = array( 'b' => $ref ); $go = function ( $why ) use ( $q ) { return cb_ivr_go( 'message', $q + array( 'why' => $why ) ); }; $try = $GLOBALS['cbm_menu_try'] ?? '';
 	if ( $c['quiet'] ) return $go( 'quiet' ); // before everything else: nothing rings on Shabbat and Yom Tov
+	if ( ! $try && function_exists( 'cbm_hush' ) && cbm_hush( (string) ( $p['CallSid'] ?? '' ) ) ) return $go( 'missed' ); // "Don't ring me" was touched for this call (community.php)
 	$all = array_unique( array_filter( array_map( function ( $id ) use ( $M ) { return cbm_menu_phone( $M, $id ); }, cbm_menu_tos( $x ) ) ) );
 	if ( ! empty( $p['ForwardedFrom'] ) ) $all = array_filter( $all, function ( $n ) use ( $p ) { return cbm_call_tail( $p['ForwardedFrom'] ) !== cbm_call_tail( $n ); } ); $to = array_values( $all );
 	if ( ! empty( $x['seq'] ) && ( $i || count( $to ) > 1 ) ) { $l = array_filter( $all, function ( $k ) use ( $i ) { return $k >= $i; }, ARRAY_FILTER_USE_KEY ); if ( ! $l ) return $go( 'missed' ); $k = array_key_first( $l ); $to = array( $l[ $k ] ); if ( count( $l ) > 1 ) $q['i'] = $k + 1; } // only this phone now; the step after it goes on with the next

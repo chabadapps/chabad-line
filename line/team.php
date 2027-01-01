@@ -23,6 +23,7 @@ function cbs_me() {
 	if ( ! cbs_on_host() || ! preg_match( '/^[A-Za-z0-9]{40}$/', $tok ) || cbm_session() || current_user_can( 'manage_options' ) || ! cbm_line()['team'] ) return $m;
 	$h = hash( 'sha256', $tok ); $s = ( (array) get_option( 'cbs_sessions', array() ) )[ $h ] ?? null; $x = $s ? ( cbs_staff()[ $s['staff'] ] ?? null ) : null;
 	if ( $x && $s['exp'] > time() && hash_equals( cbs_ps( $x ), (string) $s['ps'] ) ) $m = array( 'id' => (string) $s['staff'], 'name' => $x['name'], 'all' => ! empty( $x['all'] ), 'h' => $h, 'csrf' => hash_hmac( 'sha256', "staff|$tok", wp_salt( 'auth' ) ) );
+	if ( $m ) do_action( 'cbs_helper_ok', $h, $m['csrf'] ); // devices.php
 	return $m;
 }
 function cbs_helper() { $m = cbs_me(); return $m && hash_equals( $m['csrf'], (string) ( $_SERVER['HTTP_X_CBM_TOKEN'] ?? '' ) ) ? $m : null; }
@@ -64,8 +65,15 @@ function cbs_vm() {
 	foreach ( $wpdb->get_col( 'SELECT peer FROM ' . cbm_sms_table() . " WHERE dir = 'cin' AND status = 'voicemail' AND is_read = 0" ) as $p ) if ( cbs_sees( $p ) ) $n++; return $n;
 }
 function cbs_clean( $x ) { $x['media'] = array_values( array_filter( $x['media'], function ( $m ) { return 'call' !== ( $m['type'] ?? '' ); } ) ); return $x; } // no recordings
+/** A copy of the app from before December 31, 23:15, still open on a phone: it cannot renew itself (messages.js, renew), but it loads again when it is told once to sign in. The sign-in stays. Never during a call. */
+function cbs_old_copy( $q ) {
+	$k = (string) ( $_SERVER['HTTP_X_CBM_TOKEN'] ?? '' ); if ( '' === $k || $q['boot'] || $q['count'] || ! empty( $_SERVER['HTTP_X_CBS_ST'] ) || ! cbs_on_host() ) return false; $k = 'cbs_old_' . md5( $k ); if ( get_transient( $k ) ) return false;
+	global $wpdb; if ( $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . cbm_sms_table() . " WHERE ((dir = 'cal' AND status = 'calling') OR (dir = 'cin' AND status = 'answered')) AND created_at > %s LIMIT 1", gmdate( 'Y-m-d H:i:s', time() - 7200 ) ) ) ) return false;
+	set_transient( $k, 1, 120 ); return true;
+}
 function cbs_r_list( WP_REST_Request $q ) {
-	if ( $q['count'] ) return array( 'unread' => cbs_unread() ); $d = cbm_sms_r_list( $q ); $a = cbs_assign(); $me = cbs_me();
+	if ( cbs_old_copy( $q ) ) return new WP_Error( 'cbm', 'The app is being updated.', array( 'status' => 401 ) );
+	if ( $q['count'] ) return array( 'unread' => cbs_unread() ); $d = cbm_sms_r_list( $q ); $d['st'] = cbs_stamp(); $a = cbs_assign(); $me = cbs_me();
 	if ( $me ) { $d['items'] = array_values( array_filter( $d['items'], function ( $x ) { return cbs_sees( $x['peer'] ); } ) ); $d['live'] = null; $d['pause'] = 0; $d['unread'] = cbs_unread(); $d['vm'] = cbs_vm(); }
 	foreach ( $d['items'] as $i => $x ) { $d['items'][ $i ]['to'] = $a[ $x['peer'] ]['to'] ?? ''; if ( $me ) $d['items'][ $i ]['pin'] = $d['items'][ $i ]['arch'] = false; }
 	return $d;
@@ -119,7 +127,7 @@ function cbs_team() { $o = array(); foreach ( cbs_staff() as $id => $x ) $o[] = 
 function cbs_pass() { $a = 'abcdefghjkmnpqrstuvwxyz23456789'; $p = ''; for ( $i = 0; $i < 12; $i++ ) $p .= ( $i && 0 === $i % 4 ? '-' : '' ) . $a[ random_int( 0, strlen( $a ) - 1 ) ]; return $p; }
 function cbs_out( $id ) { // sign a helper out everywhere
 	$s = (array) get_option( 'cbs_sessions', array() ); foreach ( $s as $h => $x ) if ( $x['staff'] === $id ) unset( $s[ $h ] ); update_option( 'cbs_sessions', $s, false );
-	$d = cbm_push_subs(); foreach ( $d as $k => $x ) if ( $id === ( $x['staff'] ?? '' ) ) unset( $d[ $k ] ); cbm_push_save( $d );
+	cbm_push_edit( function ( $d ) use ( $id ) { foreach ( $d as $k => $x ) if ( $id === ( $x['staff'] ?? '' ) ) unset( $d[ $k ] ); return $d; } );
 }
 function cbs_r_staff( WP_REST_Request $q ) {
 	$s = cbs_staff(); $do = (string) $q['do']; $id = (string) $q['id']; $new = null; if ( 'add' !== $do && ! isset( $s[ $id ] ) ) return cbm_line_bad( 'This person was not found.', 404 );
@@ -142,7 +150,7 @@ function cbs_login( $user, $pw ) {
 	$ik = 'cbm_fail_' . md5( cbm_ip() ); $in = (int) get_transient( $ik ); if ( $in >= CBM_IP_TRIES ) return 'wait'; $dk = "cbs_fail_$id"; $dn = (int) get_transient( $dk ); if ( $dn >= 20 ) return 'locked';
 	$s = cbs_staff(); if ( '' === $pw || ! wp_check_password( $pw, $s[ $id ]['hash'] ) ) { set_transient( $ik, $in + 1, 15 * MINUTE_IN_SECONDS ); set_transient( $dk, $dn + 1, DAY_IN_SECONDS ); return $in + 1 >= CBM_IP_TRIES ? 'wait' : 'bad'; }
 	delete_transient( $ik ); $tok = wp_generate_password( 40, false, false ); $l = array_filter( (array) get_option( 'cbs_sessions', array() ), function ( $x ) { return $x['exp'] > time(); } ); $exp = time() + CBM_SESSION_DAYS * DAY_IN_SECONDS;
-	$l[ hash( 'sha256', $tok ) ] = array( 'staff' => $id, 'exp' => $exp, 'ps' => cbs_ps( $s[ $id ] ) ); update_option( 'cbs_sessions', $l, false ); $s[ $id ]['last'] = time(); update_option( 'cbs_staff', $s, false ); cbs_set( $tok, $exp ); do_action( 'cbs_signed_in', $s[ $id ]['name'] . ' (helper)', 'Chabad Line' ); return 'ok';
+	$l[ hash( 'sha256', $tok ) ] = apply_filters( 'cbm_session_row', array( 'staff' => $id, 'exp' => $exp, 'ps' => cbs_ps( $s[ $id ] ) ) ); update_option( 'cbs_sessions', $l, false ); $s[ $id ]['last'] = time(); update_option( 'cbs_staff', $s, false ); cbs_set( $tok, $exp ); do_action( 'cbs_signed_in', $s[ $id ]['name'] . ' (helper)', 'Chabad Line' ); return 'ok';
 }
 function cbs_logout() { $m = cbs_me(); if ( ! $m ) return; $l = (array) get_option( 'cbs_sessions', array() ); unset( $l[ $m['h'] ] ); update_option( 'cbs_sessions', $l, false ); cbs_set( '', 1 ); }
 /** What a helper's app gets to know: no settings, no blocked list, no reminders. */

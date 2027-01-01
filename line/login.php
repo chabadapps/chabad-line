@@ -101,7 +101,7 @@ function cbm_session() {
 	return $s = array( 'hash' => '', 'uid' => $id, 'csrf' => hash_hmac( 'sha256', cbm_sa_cookie_token(), wp_salt( 'auth' ) ) );
 }
 /** The owner, with the token of the open page: another website cannot use the cookie. */
-function cbm_can() { $s = cbm_session(); return $s && hash_equals( $s['csrf'], (string) ( $_SERVER['HTTP_X_CBM_TOKEN'] ?? '' ) ); }
+function cbm_can() { $s = cbm_session(); if ( ! $s || ! hash_equals( $s['csrf'], (string) ( $_SERVER['HTTP_X_CBM_TOKEN'] ?? '' ) ) ) return false; cbm_dev_touch(); return true; }
 add_filter( 'determine_current_user', function ( $id ) { return $id && cbl_ses_ok( (int) $id ) ? $id : 0; } );
 
 function cbl_try( $user, $pw, $count = true ) { // ok, bad, wait
@@ -143,7 +143,7 @@ function cbl_login_page( $err, $user, $out ) {
 <body><main><img class="i" src="<?php echo esc_url( cbs_icon( 192 ) ); ?>" alt=""><h1>Chabad Line</h1><p><?php echo $w ? 'Sign in with your ' . esc_html( $w ) . ' username and password.' : 'Sign in with your email or username.'; ?></p>
 <?php if ( $err ) echo '<p class="m" role="alert">' . esc_html( $err ) . '</p>'; elseif ( $out ) echo '<p class="m o" role="status">You’re signed out.</p>'; ?>
 <form method="post" action="/"><?php if ( $n ) echo '<input type="hidden" name="next" value="' . esc_attr( $n ) . '">'; ?>
-<label>Username or email<input name="cbm_user" autocomplete="username" autocapitalize="off" required value="<?php echo esc_attr( $user ); ?>"></label><label>Password<input name="cbm_pw" type="password" autocomplete="current-password" required></label><button type="submit">Sign in</button></form>
+<label>Username or email<input name="cbm_user" autocomplete="username" autocapitalize="off" required value="<?php echo esc_attr( $user ); ?>"></label><label>Password<input name="cbm_pw" type="password" autocomplete="current-password" required></label><?php cbs_in_form(); // signin.php: exact phone and browser, for the notice ?><button type="submit">Sign in</button></form>
 <small><a href="/admin/reset.php">Forgot your password?</a></small></main></body></html>
 <?php
 }

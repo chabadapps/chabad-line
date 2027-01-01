@@ -7,10 +7,10 @@
 if ( ! defined( 'ABSPATH' ) ) exit;
 
 function cbm_ph_peer( $n ) { return cbm_sms_e164( $n ) ?: 'private'; }
-function cbm_ph_vm( $id, $sec, $csid, $box = '' ) { // a voicemail was left
+function cbm_ph_vm( $id, $sec, $csid, $box = '', $at = 0 ) { // a voicemail was left
 	global $wpdb; $t = cbm_sms_table(); $x = $wpdb->get_row( $wpdb->prepare( "SELECT id, peer, status FROM $t WHERE sid = %s AND dir = 'cin'", $csid ), ARRAY_A );
 	if ( ! $x || 'voicemail' === $x['status'] || $sec < 1 || ! preg_match( '/^RE[0-9a-f]{32}$/', $id ) ) return false;
-	$wpdb->update( $t, array( 'status' => 'voicemail', 'error' => $sec, 'is_read' => 0, 'media' => wp_json_encode( array( array( 'id' => $id, 'type' => 'voicemail' ) + ( '' !== $box ? array( 'box' => $box ) : array() ) ) ) ), array( 'id' => $x['id'] ) );
+	$wpdb->update( $t, array( 'status' => 'voicemail', 'error' => $sec, 'is_read' => 0, 'media' => wp_json_encode( array( array( 'id' => $id, 'type' => 'voicemail' ) + ( '' !== $box ? array( 'box' => $box ) : array() ) + ( $at ? array( 'at' => $at ) : array() ) ) ) ), array( 'id' => $x['id'] ) ); // at: when it was left; the call began earlier
 	return $x['peer'];
 }
 /** Only watches: always gives back what it got, so the menu does not change. */
@@ -21,7 +21,7 @@ add_filter( 'cb_ivr_answer', function ( $x, $step, $q, $p ) {
 		if ( 'start' === $step ) $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO $t (sid, dir, peer, body, media, status, is_read, created_at) VALUES (%s, 'cin', %s, '', '[]', 'calling', 1, %s)", $sid, cbm_ph_peer( $p['From'] ?? '' ), current_time( 'mysql', true ) ) );
 		if ( 'accept' === $step && '1' === ( $p['Digits'] ?? '' ) ) $wpdb->update( $t, array( 'status' => 'answered' ), array( 'sid' => (string) ( $p['ParentCallSid'] ?? '' ), 'dir' => 'cin' ) );
 		if ( 'recorded' === $step ) {
-			$sec = (int) ( $p['RecordingDuration'] ?? 0 ); $peer = cbm_ph_vm( (string) ( $p['RecordingSid'] ?? '' ), $sec, $sid, $box = cbm_menu_name( $q['b'] ?? '' ) );
+			$sec = (int) ( $p['RecordingDuration'] ?? 0 ); $peer = cbm_ph_vm( (string) ( $p['RecordingSid'] ?? '' ), $sec, $sid, $box = cbm_menu_name( $q['b'] ?? '' ), time() );
 			if ( $peer ) cbm_push_notify( 'texts', cbm_ph_name( $peer ), 'New voicemail' . ( '' !== $box ? " for $box" : '' ) . ', ' . sprintf( '%d:%02d', intdiv( $sec, 60 ), $sec % 60 ), '/#voicemail', 'v' . $peer );
 		}
 	} catch ( Throwable $e ) {}
@@ -31,7 +31,7 @@ add_filter( 'cb_ivr_answer', function ( $x, $step, $q, $p ) {
 add_action( 'cb_ivr_ringing', function ( $from, $topic = '' ) {
 	try {
 		$p = cbm_ph_peer( $from ); $n = cbm_ph_name( $p ); $num = 'private' === $p ? '' : cbm_sms_pretty( $p ); $may = $n === $num ? cbm_sms_maybe( $p ) : '';
-		cbm_push_notify( 'texts', $n === $num && $may ? "Possibly $may" : $n, 'Incoming call' . ( $num && ( $n !== $num || $may ) ? " · $num" : '' ) . ( strlen( (string) $topic ) > 1 ? "\n$topic" : '' ) . ( ( $b = cbm_line_brief( $p ) ) ? "\n$b" : '' ), 'private' === $p ? '/#recents' : '/#i/' . rawurlencode( $p ), 'call' . $p, true );
+		cbm_push_notify( 'texts', $n === $num && $may ? "Possibly $may" : $n, 'Incoming call' . ( $num && ( $n !== $num || $may ) ? " · $num" : '' ) . ( strlen( (string) $topic ) > 1 ? "\n$topic" : '' ) . ( ( $b = cbm_live_words( $p, (int) ( $GLOBALS['cbm_live_id'] ?? 0 ), true ) ) ? "\n$b" : '' ), ! empty( $GLOBALS['cbm_live_id'] ) ? '/#call/' . $GLOBALS['cbm_live_id'] : ( 'private' === $p ? '/#recents' : '/#i/' . rawurlencode( $p ) ), 'call' . $p, true );
 	} catch ( Throwable $e ) {}
 }, 10, 2 );
 function cbm_ph_name( $peer ) { return 'private' === $peer ? 'Private number' : ( ( cbm_sms_names( array( $peer ) )[ $peer ] ?? '' ) ?: cbm_sms_pretty( $peer ) ); }
@@ -51,7 +51,7 @@ function cbm_ph_sync() {
 		if ( ! $x ) $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO $t (sid, dir, peer, body, media, status, is_read, created_at) VALUES (%s, 'cin', %s, '', '[]', 'calling', 1, %s)", $c['sid'], cbm_ph_peer( $c['from'] ), gmdate( 'Y-m-d H:i:s', strtotime( $c['start_time'] ?: $c['date_created'] ) ) ) );
 		if ( $x && 'answered' === $x['status'] ) {
 			$k = cbm_sms_api( 'GET', '/Calls.json?ParentCallSid=' . $c['sid'], null, 5 ); if ( is_wp_error( $k ) ) return;
-			$wpdb->update( $t, array( 'status' => 'done', 'error' => (int) ( $k['calls'][0]['duration'] ?? $c['duration'] ) ), array( 'sid' => $c['sid'] ) ); continue;
+			$wpdb->update( $t, array( 'status' => 'done', 'error' => (int) ( $k['calls'][0]['duration'] ?? $c['duration'] ) ), array( 'sid' => $c['sid'] ) ); if ( function_exists( 'cbm_after_tell' ) ) cbm_after_tell( $c['sid'], (int) ( $k['calls'][0]['duration'] ?? $c['duration'] ) ); continue;
 		}
 		$k = cbm_sms_api( 'GET', '/Calls/' . $c['sid'] . '/Recordings.json', null, 5 ); if ( is_wp_error( $k ) ) return; $r = $k['recordings'][0] ?? null;
 		if ( ! $r || ! cbm_ph_vm( (string) $r['sid'], (int) $r['duration'], $c['sid'] ) ) $wpdb->query( $wpdb->prepare( "UPDATE $t SET status = 'missed' WHERE sid = %s AND status = 'calling'", $c['sid'] ) );
@@ -60,11 +60,16 @@ function cbm_ph_sync() {
 add_action( 'cbm_sched_tick', function () { delete_transient( 'cbm_ph_look' ); cbm_ph_sync(); }, 37 );
 
 function cbm_ph_new() { global $wpdb; return (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . cbm_sms_table() . " WHERE dir = 'cin' AND status = 'voicemail' AND is_read = 0" ); }
+/** A caller who is at the voicemail is a missed call from that moment: 1 = is there now, 2 = hung up there; 0 = no. The row itself stays "calling" until the end, so the call can still be picked up. */
+function cbm_ph_atvm( $x ) {
+	if ( 'cin' !== $x['dir'] || 'calling' !== $x['status'] || time() - strtotime( $x['created_at'] . ' UTC' ) > 1200 ) return 0;
+	$l = (array) ( get_transient( 'cbm_lv_' . (int) $x['id'] ) ?: array() ); $e = end( $l ); return $e && in_array( $e['s'], array( 'message', 'bye' ), true ) ? ( empty( $e['x'] ) ? 1 : 2 ) : 0;
+}
 function cbm_ph_r_calls() {
 	global $wpdb; cbm_ph_sync(); cbm_call_settle();
 	$rows = $wpdb->get_results( 'SELECT * FROM ' . cbm_sms_table() . " WHERE dir IN ('cal', 'cin') AND status <> 'blocked' ORDER BY created_at DESC, id DESC LIMIT 300", ARRAY_A );
 	$n = cbm_sms_names( array_column( $rows, 'peer' ) ); $o = array(); $g = cbm_sms_guesses(); $w = cbm_rp_open();
-	foreach ( $rows as $x ) $o[] = array( 'wait' => isset( $w[ (int) $x['id'] ] ), 'peer' => $x['peer'], 'name' => $n[ $x['peer'] ] ?? '', 'maybe' => cbm_sms_maybe( $x['peer'] ), 'asked' => ! empty( $g[ $x['peer'] ]['ok'] ), 'num' => 'private' === $x['peer'] ? 'Private number' : cbm_sms_pretty( $x['peer'] ), 'new' => 'voicemail' === $x['status'] && ! $x['is_read'] ) + cbm_sms_row( $x );
+	foreach ( $rows as $x ) $o[] = ( ( $v = cbm_ph_atvm( $x ) ) ? array( 'atvm' => $v ) : array() ) + array( 'wait' => isset( $w[ (int) $x['id'] ] ), 'peer' => $x['peer'], 'name' => $n[ $x['peer'] ] ?? '', 'maybe' => cbm_sms_maybe( $x['peer'] ), 'asked' => ! empty( $g[ $x['peer'] ]['ok'] ), 'num' => 'private' === $x['peer'] ? 'Private number' : cbm_sms_pretty( $x['peer'] ), 'new' => 'voicemail' === $x['status'] && ! $x['is_read'] ) + cbm_sms_row( $x );
 	$see = false; foreach ( $rows as $x ) if ( 'cin' === $x['dir'] && in_array( $x['status'], array( 'missed', 'voicemail' ), true ) ) { $see = strtotime( $x['created_at'] . ' UTC' ) > cbm_calls_seen(); break; }
 	return array( 'items' => $o, 'vm' => cbm_ph_new(), 'vmn' => cbm_ph_fresh(), 'see' => $see );
 }
